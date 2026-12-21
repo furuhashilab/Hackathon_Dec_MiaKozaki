@@ -369,7 +369,7 @@
   }
 
   // 選んだ湧き水は地図上の名前ラベル（ポップアップ）と重ならないよう、記号側の文字を消す
-  const labelExpr = (id) => ["case", ["==", ["get", "feature_id"], id || ""], "", ["step", ["zoom"], "", 11.6, ["get", "label"]]];
+  const labelExpr = (id) => ["step", ["zoom"], "", 11.6, ["case", ["==", ["get", "feature_id"], id || ""], "", ["get", "label"]]];
 
   function clearSelection() {
     state.selected = null;
