@@ -101,9 +101,17 @@
     if (window.innerWidth < 760) document.querySelectorAll(".maplibregl-ctrl-attrib").forEach((el) => el.classList.remove("maplibregl-compact-show"));
   };
   map.once("load", collapseAttrib);
+  // パネルが地図の上に浮いているので、見えている範囲の中心に寄せる
+  function fitPadding() {
+    const mobile = window.innerWidth < 760;
+    const panel = document.getElementById("panel").getBoundingClientRect();
+    map.setPadding(mobile ? { top: 60, bottom: Math.round(panel.height) + 16, left: 0, right: 0 } : { left: Math.round(panel.right) + 10, top: 0, bottom: 0, right: 0 });
+  }
+  map.once("load", fitPadding);
+  window.addEventListener("resize", fitPadding);
   map.on("resize", collapseAttrib);
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
-  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
 
   /* ---------- データ ---------- */
   const fetchJSON = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); });
@@ -170,6 +178,7 @@
     const omt = Object.entries(map.getStyle().sources).find(([, s]) => s.type === "vector")?.[0];
     if (omt) {
       map.addLayer({ id: "rivers-stream", type: "line", source: omt, "source-layer": "waterway", minzoom: 11, filter: ["in", ["get", "class"], ["literal", ["stream", "ditch", "drain", "canal"]]], paint: { "line-color": "#5aa6d2", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.6, 16, 2.2] } }, before);
+      map.addLayer({ id: "rivers-glow", type: "line", source: omt, "source-layer": "waterway", filter: ["==", ["get", "class"], "river"], paint: { "line-color": "#9ae8f2", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 6, 16, 18], "line-blur": ["interpolate", ["linear"], ["zoom"], 9, 4, 16, 10], "line-opacity": 0.7 } }, before);
       map.addLayer({ id: "rivers-river", type: "line", source: omt, "source-layer": "waterway", filter: ["==", ["get", "class"], "river"], paint: { "line-color": "#2f86bd", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.3, 16, 5] } }, before);
     }
 
@@ -207,6 +216,7 @@
     const fc = { type: "FeatureCollection", features: state.features.map((f) => ({ ...f, properties: { ...f.properties, color: cat(f.properties).color, label: f.properties.verified ? f.properties.name : `${f.properties.name}（場所未確認）` } })) };
     map.addSource("springs", { type: "geojson", data: fc });
     const ver = ["==", ["get", "verified"], true];
+    map.addLayer({ id: "springs-glow", type: "circle", source: "springs", filter: ["==", ["get", "verified"], true], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 16, 15, 26], "circle-color": "#7fe0e6", "circle-opacity": 0.45, "circle-blur": 1 } });
     map.addLayer({ id: "springs-sel", type: "circle", source: "springs", filter: ["==", ["get", "feature_id"], ""], paint: { "circle-radius": 24, "circle-color": "rgba(8,151,166,.12)", "circle-stroke-color": "#1d2b2d", "circle-stroke-width": 1.5 } });
     // 波紋：外側の2本の輪＋芯。「行ける」湧き水だけ外へ広がる輪が動く
     map.addLayer({ id: "springs-pulse", type: "circle", source: "springs", filter: ["all", ver, ["==", ["get", "visit_category"], "行ける"]], paint: { "circle-radius": 7, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 1.4, "circle-stroke-opacity": 0.5 } });
@@ -296,7 +306,7 @@
     if (map.getLayer("springs")) {
       const ver = ["==", ["get", "verified"], true];
       map.setFilter("springs", flt);
-      ["springs-ring1", "springs-ring2", "springs-core"].forEach((l) => map.setFilter(l, ["all", ver, flt]));
+      ["springs-ring1", "springs-ring2", "springs-core", "springs-glow"].forEach((l) => map.setFilter(l, ["all", ver, flt]));
       map.setFilter("springs-pulse", ["all", ver, ["==", ["get", "visit_category"], "行ける"], flt]);
     }
     $("#count").textContent = `${vis.length} か所を表示` + (state.sort === "station" ? "（場所がはっきりしている湧き水を駅に近い順に）" : "");
@@ -466,7 +476,7 @@
     if (map.getLayer("springs-sel")) map.setFilter("springs-sel", ["in", ["get", "feature_id"], ["literal", ch.ids]]);
     if (!map.getTerrain()) { map.setTerrain({ source: "dem", exaggeration: 1.4 }); document.querySelector('[data-layer="terrain"]').checked = true; }
     map.flyTo({ ...ch.cam, duration: intro ? 0 : 4200, curve: 1.2, essential: true });
-    if (window.innerWidth < 760) $("#panel").classList.add("collapsed");
+    if (window.innerWidth < 760) { $("#panel").classList.add("collapsed"); setTimeout(fitPadding, 250); }
   }
   function closeStory() {
     stopAuto();
@@ -474,6 +484,7 @@
     $("#storyCard").hidden = true;
     if (map.getLayer("springs-sel")) map.setFilter("springs-sel", ["==", ["get", "feature_id"], ""]);
     $("#panel").classList.remove("collapsed");
+    setTimeout(fitPadding, 250);
   }
   function startAuto() {
     state.auto = true;
@@ -580,7 +591,7 @@
   $("#journeyBtn").addEventListener("click", () => openStory(0));
 
   const LAYER_GROUPS = {
-    watershed: ["watershed-fill", "watershed-line"], rivers: ["rivers-river", "rivers-stream"], relief: ["relief"],
+    watershed: ["watershed-fill", "watershed-line"], rivers: ["rivers-glow", "rivers-river", "rivers-stream"], relief: ["relief"],
     hillshade: ["hillshade"], stations: ["stations-pt", "stations-lbl"], town: ["town-line"], buffer: ["buffer-line"],
   };
   document.querySelectorAll("[data-layer]").forEach((cb) => cb.addEventListener("change", () => {
@@ -622,7 +633,7 @@
     const p = $("#panel");
     p.classList.toggle("collapsed");
     $("#sheetHandle").setAttribute("aria-expanded", p.classList.contains("collapsed") ? "false" : "true");
-    setTimeout(() => map.resize(), 250);
+    setTimeout(() => { map.resize(); fitPadding(); }, 250);
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && state.story >= 0 && !dlg.open) { closeStory(); return; }

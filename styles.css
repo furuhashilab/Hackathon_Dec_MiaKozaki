@@ -210,6 +210,55 @@ dialog::backdrop { background: rgba(11,61,74,.45); }
 .close-btn { background: transparent; color: var(--ink); border: 1px solid var(--hair); float: right; }
 .copied { font-size: 12px; color: var(--moss); min-height: 1em; margin: 0; }
 
+/* ==== 透明感：地図を全面に敷き、パネルを水のガラスとして浮かべる ==== */
+.band { background: rgba(8,52,64,.72); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: inset -1px 0 0 rgba(255,255,255,.18); }
+.layout { inset: 0; display: block; }
+.map-wrap { position: absolute; inset: 0; }
+.panel {
+  position: absolute; z-index: 2; top: 14px; bottom: 14px; left: calc(var(--band-w) + 14px); width: var(--panel-w);
+  border-radius: 18px; overflow: hidden;
+  background: linear-gradient(165deg, rgba(248,253,253,.74) 0%, rgba(226,244,246,.62) 55%, rgba(214,238,241,.58) 100%);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+  border: 1px solid rgba(255,255,255,.75);
+  box-shadow: 0 14px 44px rgba(8,52,64,.22), inset 0 1px 0 rgba(255,255,255,.9), inset 0 -40px 60px -40px rgba(8,151,166,.18);
+}
+/* 水底に落ちる光の網目（コースティクス）。ゆっくり漂う */
+.panel::before {
+  content: ""; position: absolute; inset: -40%; pointer-events: none; z-index: 0; opacity: .5; mix-blend-mode: soft-light;
+  background:
+    radial-gradient(closest-side, rgba(255,255,255,.9), transparent) 0 0 / 180px 120px,
+    radial-gradient(closest-side, rgba(160,235,242,.8), transparent) 60px 40px / 220px 150px,
+    radial-gradient(closest-side, rgba(255,255,255,.7), transparent) 120px 90px / 150px 110px;
+  animation: caustics 38s linear infinite;
+}
+@keyframes caustics { from { transform: translate3d(0,0,0) rotate(0deg); } to { transform: translate3d(8%, 6%, 0) rotate(8deg); } }
+.panel > * { position: relative; z-index: 1; }
+.panel .sheet-handle, .panel .tabs, .panel [role="tabpanel"] { background-color: transparent; }
+.card:hover { background: rgba(255,255,255,.35); }
+.card[aria-current="true"] { background: rgba(255,255,255,.5); }
+.search-row input, .search-row select { border-bottom-color: rgba(29,43,45,.45); }
+.journey-btn { background: linear-gradient(120deg, rgba(8,52,64,.88), rgba(8,120,135,.82)); border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 6px 18px rgba(8,52,64,.2); }
+.journey-btn:hover { background: linear-gradient(120deg, rgba(8,52,64,.95), rgba(8,135,150,.9)); }
+.d-story { background: linear-gradient(90deg, rgba(255,255,255,.45), rgba(255,255,255,0)); padding-top: 8px; padding-bottom: 8px; }
+.warn { background: rgba(243,230,218,.75); }
+.actions a { background: rgba(8,52,64,.88); }
+.actions a.sub, .dl a, .view-btns button, .tour-btn { background: rgba(255,255,255,.4); }
+.story-card {
+  left: calc(var(--band-w) + var(--panel-w) + 42px); border-radius: 0 16px 16px 0;
+  background: linear-gradient(165deg, rgba(248,253,253,.78), rgba(222,242,244,.66));
+  -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: 0 14px 44px rgba(8,52,64,.22), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.status { background: rgba(248,253,253,.7); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 999px; }
+.maplibregl-popup-content { background: rgba(248,253,253,.82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 10px; border: 1px solid rgba(255,255,255,.8); }
+.maplibregl-popup-tip { opacity: .8; }
+.maplibregl-ctrl-group { background: rgba(248,253,253,.75); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 12px; overflow: hidden; }
+.maplibregl-ctrl-attrib { background: rgba(248,253,253,.6) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+dialog { background: rgba(248,253,253,.85); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-radius: 18px; border: 1px solid rgba(255,255,255,.8); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel, .story-card { background: rgba(244,250,250,.95); }
+}
+
 /* ---- スマートフォン：帯は上に横向き、パネルは下から ---- */
 @media (max-width: 760px) {
   :root { --band-w: 0px; }
@@ -219,8 +268,8 @@ dialog::backdrop { background: rgba(11,61,74,.45); }
   .brand-title { writing-mode: horizontal-tb; font-size: 17px; letter-spacing: .04em; }
   .brand-sub, .atlas, .version { display: none; }
   .band-links { flex-direction: row; gap: 0; }
-  .layout { inset: 52px 0 0 0; flex-direction: column-reverse; }
-  .panel { width: 100%; height: 50%; box-shadow: 0 -1px 0 var(--hair); transition: height .2s; }
+  .layout { inset: 0; }
+  .panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: 50%; transition: height .2s; border-radius: 18px; }
   .panel.collapsed { height: 92px; }
   .sheet-handle { display: block; border: 0; background: none; padding: 8px 0 0; cursor: pointer; min-height: 18px; }
   .sheet-handle span { display: block; width: 36px; height: 3px; border-radius: 2px; background: var(--ink-2); opacity: .4; margin: 0 auto; }
@@ -228,7 +277,7 @@ dialog::backdrop { background: rgba(11,61,74,.45); }
   [role="tabpanel"] { padding: 14px 18px 28px; }
   .lead { font-size: 17px; }
   .d-head h2 { font-size: 24px; }
-  .story-card { left: 10px; right: 54px; bottom: auto; top: 10px; width: auto; padding: 12px 14px 10px; }
+  .story-card { left: 10px; right: 54px; bottom: auto; top: 62px; width: auto; padding: 12px 14px 10px; border-radius: 0 14px 14px 0; }
   .story-card h2 { font-size: 20px; margin: 4px 0; }
   .story-card p { font-size: 13.5px; line-height: 1.75; }
 }
