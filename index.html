@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaisei+HarunoUmi:wght@400;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=0.3.4">
+<link rel="stylesheet" href="styles.css?v=0.4.0">
 </head>
 <body>
 <header class="band">
@@ -27,7 +27,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7 3.6 3.6 0 0 1 .1-2.7s.9-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg>
     </a>
     <a class="atlas" href="https://github.com/furuhashilab/YOKOZEatlas2026" target="_blank" rel="noopener">YOKOZE Atlas</a>
-    <span class="version" id="version">v0.3.2</span>
+    <span class="version" id="version">v0.4.0</span>
   </nav>
 </header>
 
@@ -87,7 +87,7 @@
     <!-- たずねる前に -->
     <section role="tabpanel" id="tab-before" aria-labelledby="t-before" hidden>
       <h3>このマップの湧き水について</h3>
-      <p>環境省がまとめた「埼玉県の代表的な湧水」のうち、横瀬町とその周り（町の境界から3km以内）にある13か所です。多くは寺社の境内や山すそにあり、地域の人が守ってきた水です。</p>
+      <p>環境省がまとめた「埼玉県の代表的な湧水」と、埼玉県の湧水地調査で記録された湧き水のうち、横瀬町とその周り（町の境界から3km以内）にあるものです。多くは寺社の境内や山すそ、段丘の斜面にあり、地域の人が守ってきた水です。</p>
       <h3>行く前に知っておきたいこと</h3>
       <ul class="tips">
         <li><b>飲めるかどうかは確認されていません。</b>環境省の資料に水質の記載はありません。飲む場合は現地の案内に従い、自己判断でお願いします。</li>
@@ -110,23 +110,25 @@
     <section role="tabpanel" id="tab-data" aria-labelledby="t-data" hidden>
       <h3>ダウンロード</h3>
       <p class="dl">
-        <a href="data/yokoze_springs_v0.2.0_MK.geojson" download>GeoJSON</a>
-        <a href="data/yokoze_springs_v0.2.0_MK.csv" download>CSV</a>
-        <a href="data/yokoze_springs_v0.2.0_MK.xlsx" download>XLSX</a>
+        <a href="data/yokoze_springs_v0.3.0_MK.geojson" download>GeoJSON</a>
+        <a href="data/yokoze_springs_v0.3.0_MK.csv" download>CSV</a>
+        <a href="data/yokoze_springs_v0.3.0_MK.xlsx" download>XLSX</a>
       </p>
-      <p class="note">湧き水のデータのみ（CC BY 4.0。出典：環境省ホームページ〔PDL1.0〕を加工して作成）。行政界・流域界は配布していません。</p>
+      <p class="note">湧き水のデータのみ（CC BY 4.0。出典：環境省ホームページ〔PDL1.0〕を加工して作成）。埼玉県の調査の数値は事実情報として出典付きで収録しています。行政界・流域界は配布していません。</p>
       <h3>位置の確かさ（精度ランク）</h3>
       <dl class="legend-dl small">
-        <dt>A</dt><dd>独立した2つの資料（番地と施設）が50m以内で一致</dd>
+        <dt>A</dt><dd>埼玉県の現地調査でGPS測定された湧出点、または独立した2つの資料（番地と施設）が50m以内で一致</dd>
         <dt>B</dt><dd>説明文の寺社・番地に同定（1資料）</dd>
         <dt>C</dt><dd>大字・集落の代表点（推定）</dd>
         <dt>D</dt><dd>町の代表点（推定）</dd>
       </dl>
-      <p class="note">環境省の表には緯度経度がないため、国土地理院の住所検索とOpenStreetMapの寺社・集落を照合して位置を決めました。A・Bの6か所だけを標高や川との距離の分析に使い、C・Dは「場所が未確認」として範囲で表示しています。詳しくは <a href="https://github.com/furuhashilab/Hackathon_Dec_MiaKozaki/blob/main/data/README.md" target="_blank" rel="noopener">data/README.md</a>。</p>
+      <p class="note">環境省の表には緯度経度がないため、国土地理院の住所検索とOpenStreetMapの寺社・集落を照合して位置を決めました。A・Bの地点だけを標高や川との距離の分析に使い、C・Dは「場所が未確認」として範囲で表示しています。詳しくは <a href="https://github.com/furuhashilab/Hackathon_Dec_MiaKozaki/blob/main/data/README.md" target="_blank" rel="noopener">data/README.md</a>。</p>
       <h3>出典</h3>
       <ul class="sources">
         <li>湧水の名称・所在地・説明・アクセス区分：<a href="https://www.env.go.jp/water/yusui/result/sub2/saitama.html" target="_blank" rel="noopener">環境省 湧水保全ポータルサイト</a>（公共データ利用規約1.0）を加工して作成</li>
+        <li>水温・pH・湧き出る量・湧出点の位置：<a href="https://www.pref.saitama.lg.jp/a0505/tikasui-jibantinka/yuusuicyousakekka.html" target="_blank" rel="noopener">埼玉県 湧水地調査（現地調査記録票）</a>。測定値の数値だけを出典付きで使い、県の文章・写真は転載していません</li>
         <li>位置の照合・駅・札所：国土地理院 住所検索API、© OpenStreetMap contributors（ODbL）</li>
+        <li>「もっと知る」：各項目に出典を表示（埼玉県の県指定旧跡一覧など）</li>
         <li>標高：国土地理院 標高API／標高の色分け：地理院タイル（色別標高図）</li>
         <li>行政界・3kmバッファ・横瀬川流域界：<a href="https://github.com/furuhashilab/YOKOZEatlas2026" target="_blank" rel="noopener">YOKOZEatlas2026</a>（OSM由来／国土数値情報 流域界W12）</li>
         <li>背景地図：OpenFreeMap © OpenMapTiles, © OpenStreetMap contributors／地形：Mapterhorn</li>
@@ -158,6 +160,6 @@
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/dist/pmtiles.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script>
-<script src="app.js?v=0.3.4"></script>
+<script src="app.js?v=0.4.0"></script>
 </body>
 </html>

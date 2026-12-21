@@ -4,15 +4,19 @@
 
 入力（data/raw/ 以下。取得手順は scripts/fetch_external.py と data/README.md を参照）
   - moe_saitama_springs_candidates_20261221.json  環境省「埼玉県の代表的な湧水」の該当行
-  - coordinate_evidence_20261221.csv              座標の根拠（GSI住所検索 / OSM施設照合）
-  - gsi_elevation_20261221.csv                    検証済み地点の標高（国土地理院 標高API）
-  - osm_waterway_distance_20261221.csv            検証済み地点から最寄り水路までの距離（OSM）
+  - coordinate_evidence_20261222.csv              座標の根拠（県調査GPS / GSI住所検索 / OSM施設照合）
+  - saitama_pref_survey_facts_20261222.csv        埼玉県 湧水地調査の測定値（数値の事実のみ。出典PDFへのリンク付き）
+  - extra_springs_20261222.json                   県調査だけにある対象範囲内の湧水（説明文は本プロジェクトの文）
+  - trivia_20261222.csv                           出典付きの補足情報（本プロジェクトの文）
+  - gsi_elevation_20261222.csv                    検証済み地点の標高（国土地理院 標高API）
+  - osm_waterway_distance_20261222.csv            検証済み地点から最寄り水路までの距離（OSM）
+  - osm_poi_20261222.csv                          駅・札所・山（OSM）
 参照（研究室リポジトリ YOKOZEatlas2026 の固定コミットから取得し .cache/lab/ に保存）
   - YokozeTownBoundary_OSM_3kmBuffer.geojson      横瀬町行政界3kmバッファ（対象範囲）
   - YOKOZEriverWatershed.geojson                  横瀬川流域界（国土数値情報W12由来）
 
 出力（data/ 以下）
-  - yokoze_springs_v0.1.0_MK.geojson / .csv / .xlsx
+  - yokoze_springs_<VERSION>_MK.geojson / .csv / .xlsx
   - analysis_summary.json
 
 使い方:  python3 scripts/build_dataset.py
@@ -32,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data"
 CACHE = ROOT / ".cache" / "lab"
-VERSION = "v0.2.0"
+VERSION = "v0.3.0"
 STEM = f"yokoze_springs_{VERSION}_MK"
 
 LAB_COMMIT = "fa41c7803ca8c72c7f7dbe2ea220b131d0ceada3"
@@ -46,7 +50,7 @@ SOURCE_NAME = "環境省 湧水保全ポータルサイト「埼玉県の代表�
 SOURCE_URL = "https://www.env.go.jp/water/yusui/result/sub2/saitama.html"
 
 RANKS = {
-    "A": ("検証済み（独立2資料が50m以内で一致）", "〜50m"),
+    "A": ("検証済み（県の現地調査のGPS、または独立2資料が50m以内で一致）", "〜50m"),
     "B": ("検証済み（施設・番地に同定、単一資料または資料間差>50m）", "〜250m（導水先の場合は湧出点と異なる）"),
     "C": ("推定（大字・集落の代表点）", "数百m〜数km"),
     "D": ("推定（市町村の代表点）", "数km"),
@@ -133,6 +137,8 @@ def rank_of(primary, alts):
         nearest = d if nearest is None else min(nearest, d)
         if a["matched_level"] in ("施設", "番地") and (best is None or d < best):
             best = d
+    if level == "湧出点(GPS)":
+        return "A", nearest
     if level in ("施設", "番地"):
         return ("A" if best is not None and best <= 50 else "B"), nearest
     if level in ("集落", "大字・町"):
@@ -141,48 +147,85 @@ def rank_of(primary, alts):
 
 
 def main():
+    import re
     moe = json.loads((RAW / "moe_saitama_springs_candidates_20261221.json").read_text(encoding="utf-8"))
-    ev = read_csv(RAW / "coordinate_evidence_20261221.csv")
-    elev = {r["moe_row"]: r for r in read_csv(RAW / "gsi_elevation_20261221.csv")}
-    wdist = {r["moe_row"]: r for r in read_csv(RAW / "osm_waterway_distance_20261221.csv")}
+    extra = json.loads((RAW / "extra_springs_20261222.json").read_text(encoding="utf-8"))["springs"]
+    ev = read_csv(RAW / "coordinate_evidence_20261222.csv")
+    elev = {r["feature_key"]: r for r in read_csv(RAW / "gsi_elevation_20261222.csv")}
+    wdist = {r["feature_key"]: r for r in read_csv(RAW / "osm_waterway_distance_20261222.csv")}
+    survey = {r["feature_key"]: r for r in read_csv(RAW / "saitama_pref_survey_facts_20261222.csv")}
+    trivia = {}
+    for r in read_csv(RAW / "trivia_20261222.csv"):
+        trivia.setdefault(r["feature_key"], []).append(r)
     pois = read_csv(RAW / "osm_poi_20261222.csv")
     stations = [p for p in pois if p["kind"] == "station"]
     fudasho = [p for p in pois if p["kind"] == "fudasho"]
-    import re
     buffer_poly = load_lab("buffer")
     ws_poly = load_lab("watershed")
 
-    records = []
+    # 地物の単位：環境省の行（妙見七つ井戸は県調査の4つの井戸に分ける）＋県調査だけにある湧水
+    units = []
     for row in moe["rows"]:
-        key = str(row["row"])
-        prim = [e for e in ev if e["moe_row"] == key and e["role"] in ("primary", "none")][0]
-        alts = [e for e in ev if e["moe_row"] == key and e["role"] == "alt"]
+        fk = "moe%03d" % row["row"]
+        if fk == "moe018":
+            for i in range(1, 5):
+                units.append((f"moe018-{i}", row, None))
+        else:
+            units.append((fk, row, None))
+    for x in extra:
+        units.append((x["feature_key"], None, x))
+
+    records = []
+    for fk, row, x in units:
+        prim = [e for e in ev if e["feature_key"] == fk and e["role"] in ("primary", "none")][0]
+        alts = [e for e in ev if e["feature_key"] == fk and e["role"] == "alt"]
         rank, alt_d = rank_of(prim, alts)
         verified = rank in ("A", "B")
         has_xy = rank != "X"
         lon = float(prim["lon"]) if has_xy else None
         lat = float(prim["lat"]) if has_xy else None
+        sv = survey.get(fk)
 
-        in_buffer, in_ws = "", ""
         if has_xy:
             pt = Point(lon, lat)
             ib, iw = buffer_poly.covers(pt), ws_poly.covers(pt)
             in_buffer = ("内" if ib else "外") + ("" if verified else "（代表点による参考判定）")
             in_ws = ("内" if iw else "外") if verified else "判定不能（推定座標）"
         else:
+            ib = False
             in_buffer, in_ws = "判定不能（座標なし）", "判定不能（座標なし）"
 
-        e, w = elev.get(key), wdist.get(key)
+        if row:
+            name = row["名称"] if not fk.startswith("moe018-") else f"妙見七つ井戸（{sv['survey_name']}）"
+            base = dict(kana=row["ふりがな"], municipality=row["市区町村名"], address=row["所在地"], description=row["概要等"],
+                        access=row["アクセス"], conservation=row["湧水保全活動"], source=SOURCE_NAME, source_url=SOURCE_URL,
+                        source_retrieved=moe["retrieved_at"], moe_row=row["row"])
+            vc = visit_category(row)
+            acc = ACCESS.get(row["アクセス"], ("不明", "不明"))
+            access_text, access_def = acc
+        else:
+            name = x["name"]
+            base = dict(kana=x["kana"], municipality=x["municipality"], address=x["address"], description=x["description"],
+                        access="", conservation="", source="埼玉県 湧水地調査（現地調査記録票）", source_url=sv["source_url"],
+                        source_retrieved="2026-12-22", moe_row=None)
+            vc = x["visit_category"]
+            access_text, access_def = x["access_note"], "環境省の区分なし（県の調査地点）"
+
+        e, w = elev.get(fk), wdist.get(fk)
+        analyzed = verified and ib
+        if analyzed and (e is None or w is None):
+            raise SystemExit(f"検証済み地点 {fk} の標高/距離データがありません")
+        themes_src = name + base["description"] + (sv["note_own"] if sv else "")
         rec = {
-            "feature_id": f"yokoze-spring-moe{int(key):03d}",
-            "moe_row": int(key),
-            "name": row["名称"],
-            "kana": row["ふりがな"],
-            "municipality": row["市区町村名"],
-            "address": row["所在地"],
-            "description": row["概要等"],
-            "access": row["アクセス"],
-            "conservation": row["湧水保全活動"],
+            "feature_id": f"yokoze-spring-{fk}",
+            "moe_row": base["moe_row"],
+            "name": name,
+            "kana": base["kana"],
+            "municipality": base["municipality"],
+            "address": base["address"],
+            "description": base["description"],
+            "access": base["access"],
+            "conservation": base["conservation"],
             "lon": lon,
             "lat": lat,
             "coord_method": prim["method"],
@@ -197,35 +240,43 @@ def main():
             "verified": verified,
             "in_buffer": in_buffer,
             "in_watershed": in_ws,
-            # 標高・河川距離は検証済み地点のみ（推定座標は分析から除外）
-            "elevation_m": float(e["elevation_m"]) if (verified and e) else None,
-            "elevation_source": f"国土地理院 標高API（{e['hsrc']}）" if (verified and e) else "",
-            "nearest_waterway_m": float(w["nearest_waterway_m"]) if (verified and w) else None,
-            "nearest_waterway": (w["nearest_waterway_name"] or f"名称なし（{w['nearest_waterway_class']}）") if (verified and w) else "",
-            "nearest_waterway_osm": w["nearest_waterway_osm"] if (verified and w) else "",
-            "nearest_river_m": float(w["nearest_river_m"]) if (verified and w) else None,
-            "nearest_river": w["nearest_river_name"] if (verified and w) else "",
-            "visit_category": visit_category(row),
-            "access_text": ACCESS.get(row["アクセス"], ("不明", "不明"))[0],
-            "access_definition": ACCESS.get(row["アクセス"], ("不明", "不明"))[1],
-            "themes": " ".join(t for t, pat in THEMES if re.search(pat, row["概要等"])),
-            "place_text": place_text(rank, prim),
+            "elevation_m": float(e["elevation_m"]) if (analyzed and e) else None,
+            "elevation_source": f"国土地理院 標高API（{e['hsrc']}）" if (analyzed and e) else "",
+            "nearest_waterway_m": float(w["nearest_waterway_m"]) if (analyzed and w) else None,
+            "nearest_waterway": (w["nearest_waterway_name"] or f"名称なし（{w['nearest_waterway_class']}）") if (analyzed and w) else "",
+            "nearest_waterway_osm": w["nearest_waterway_osm"] if (analyzed and w) else "",
+            "nearest_river_m": float(w["nearest_river_m"]) if (analyzed and w) else None,
+            "nearest_river": w["nearest_river_name"] if (analyzed and w) else "",
+            "visit_category": vc,
+            "access_text": access_text,
+            "access_definition": access_def,
+            "themes": " ".join(t for t, pat in THEMES if re.search(pat, themes_src)),
+            "place_text": place_text(rank, prim) if rank != "A" or prim["matched_level"] != "湧出点(GPS)" else "地図の位置は県の現地調査でGPS測定された地点（ほぼ正確）",
+            "survey_date": sv["survey_date"] if sv else "",
+            "survey_water_temp_c": float(sv["water_temp_c"]) if sv and sv["water_temp_c"] else None,
+            "survey_air_temp_c": float(sv["air_temp_c"]) if sv and sv["air_temp_c"] else None,
+            "survey_ph": float(sv["ph"]) if sv and sv["ph"] else None,
+            "survey_ec_mS_m": float(sv["ec_mS_m"]) if sv and sv["ec_mS_m"] else None,
+            "survey_flow_l_min": float(sv["flow_l_min"]) if sv and sv["flow_l_min"] else None,
+            "survey_flow_point": sv["flow_point"] if sv else "",
+            "survey_note": sv["note_own"] if sv else "",
+            "survey_source": sv["source_title"] if sv else "",
+            "survey_source_url": sv["source_url"] if sv else "",
+            "trivia": " ／ ".join(t["text"] for t in trivia.get(fk, [])),
+            "trivia_sources": " ／ ".join(f"{t['source_title']} {t['source_url']}" for t in trivia.get(fk, [])),
             "nearest_station": "",
             "nearest_station_m": None,
             "nearby_fudasho": "",
-            "analysis_note": "" if verified else ("座標不明のため分析から除外" if rank == "X" else "推定座標のため標高・距離分析から除外"),
-            "source": SOURCE_NAME,
-            "source_url": SOURCE_URL,
-            "source_retrieved": moe["retrieved_at"],
+            "analysis_note": "" if analyzed else ("座標不明のため分析から除外" if rank == "X" else ("対象範囲外" if verified else "推定座標のため標高・距離分析から除外")),
+            "source": base["source"],
+            "source_url": base["source_url"],
+            "source_retrieved": base["source_retrieved"],
         }
-        if verified and (e is None or w is None):
-            raise SystemExit(f"検証済み地点 row{key} の標高/距離データがありません")
         if verified:
             st = min(stations, key=lambda p: haversine_m(lon, lat, float(p["lon"]), float(p["lat"])))
             rec["nearest_station"] = st["name"]
             rec["nearest_station_m"] = round(haversine_m(lon, lat, float(st["lon"]), float(st["lat"])), -1)
-            near = [p["name"] for p in fudasho if haversine_m(lon, lat, float(p["lon"]), float(p["lat"])) <= 300]
-            rec["nearby_fudasho"] = " / ".join(near)
+            rec["nearby_fudasho"] = " / ".join(p["name"] for p in fudasho if haversine_m(lon, lat, float(p["lon"]), float(p["lat"])) <= 300)
         records.append(rec)
 
     # 同一座標の重複検出
@@ -296,6 +347,8 @@ def main():
         "visit_category_in_buffer": {c: sum(1 for r in study if r["visit_category"] == c) for c in ("行ける", "見るだけ", "立入できない", "枯渇", "不明")},
         "theme_counts_in_buffer": {t: sum(1 for r in study if t in r["themes"].split()) for t, _ in THEMES},
         "duplicate_coordinate_groups": [g for g in groups.values() if len(g) > 1],
+        "pref_survey_in_buffer": sum(1 for r in study if r["survey_date"]),
+        "water_temp_in_buffer": stats([r["survey_water_temp_c"] for r in study if r["survey_water_temp_c"] is not None]),
         "points": [{k: r[k] for k in ("feature_id", "name", "accuracy_rank", "verified", "in_watershed",
                                        "elevation_m", "nearest_waterway_m", "nearest_waterway",
                                        "nearest_river_m", "nearest_river", "visit_category", "nearest_station", "nearest_station_m")} for r in study],
@@ -320,6 +373,12 @@ def main():
     ws3.append(ev_fields)
     for e_ in ev:
         ws3.append([e_[k] for k in ev_fields])
+    for title, path in (("県調査の測定値", "saitama_pref_survey_facts_20261222.csv"), ("補足情報", "trivia_20261222.csv")):
+        rows_ = read_csv(RAW / path)
+        sh = wb.create_sheet(title)
+        sh.append(list(rows_[0].keys()))
+        for r_ in rows_:
+            sh.append(list(r_.values()))
     ws4 = wb.create_sheet("精度ランク")
     ws4.append(["rank", "label", "est_error"])
     for k, (lab, err) in RANKS.items():

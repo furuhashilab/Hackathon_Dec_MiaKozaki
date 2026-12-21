@@ -1,7 +1,0 @@
-moe_row,lon,lat,elevation_m,hsrc,api
-10,139.0803248,35.9949601,224.8,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php
-13,139.0866679,35.9097208,453.5,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php
-15,139.0665553,35.9680536,269.1,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php
-17,139.085281,35.983513,247.2,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php
-93,139.108948,35.973915,262.3,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php
-94,139.1045689,35.9823823,275.9,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php

@@ -1,0 +1,16 @@
+feature_key,lon,lat,elevation_m,hsrc,api,retrieved
+moe010,139.0803248,35.9949601,224.8,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-21
+moe013,139.0866679,35.9097208,453.5,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-21
+moe015,139.066889,35.967556,279.2,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+moe016,139.071583,35.987917,212.2,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+moe017,139.085094,35.982728,247.1,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+moe018-1,139.090936,36.006492,221.4,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+moe018-2,139.090272,36.005581,221.1,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+moe018-3,139.088675,36.003333,221.5,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+moe018-4,139.088675,36.001497,222.9,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+moe093,139.108948,35.973915,262.3,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-21
+moe094,139.1045689,35.9823823,275.9,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-21
+moe095,139.118306,35.947306,466.4,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+pref-bukou,139.084333,36.00025,223.5,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+pref-kakisawa,139.089167,36.011222,212.0,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22
+pref-nakachika,139.073611,35.997389,209.5,1m（レーザ）,https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php,2026-12-22

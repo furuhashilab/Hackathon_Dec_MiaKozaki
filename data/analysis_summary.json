@@ -1,92 +1,97 @@
 {
- "version": "v0.2.0",
- "candidates_total": 22,
+ "version": "v0.3.0",
+ "candidates_total": 28,
  "study_area": "横瀬町行政界3kmバッファ（YOKOZEatlas2026 fa41c78）",
- "in_buffer_total": 13,
- "in_buffer_verified": 6,
- "in_buffer_estimated": 7,
+ "in_buffer_total": 19,
+ "in_buffer_verified": 15,
+ "in_buffer_estimated": 4,
  "rank_counts_in_buffer": {
-  "A": 1,
-  "B": 5,
-  "C": 6,
-  "D": 1,
+  "A": 11,
+  "B": 4,
+  "C": 4,
+  "D": 0,
   "X": 0
  },
  "watershed_verified": {
-  "inside": 2,
-  "outside": 4
- },
- "watershed_estimated_undetermined": 7,
- "watershed_estimated_reference": {
   "inside": 3,
-  "outside": 4,
+  "outside": 12
+ },
+ "watershed_estimated_undetermined": 4,
+ "watershed_estimated_reference": {
+  "inside": 2,
+  "outside": 2,
   "note": "推定座標（代表点）による参考値。分析結果としては扱わない"
  },
  "elevation_verified": {
-  "n": 6,
-  "mean": 288.8,
-  "median": 265.7,
-  "sd": 82.7,
-  "min": 224.8,
-  "max": 453.5
+  "n": 15,
+  "mean": 263.6,
+  "median": 223.5,
+  "sd": 82.9,
+  "min": 209.5,
+  "max": 466.4
  },
  "elevation_by_watershed": {
   "inside": {
-   "n": 2,
-   "mean": 269.1,
-   "median": 269.1,
-   "sd": 9.6,
+   "n": 3,
+   "mean": 334.9,
+   "median": 275.9,
+   "sd": 114.1,
    "min": 262.3,
-   "max": 275.9
+   "max": 466.4
   },
   "outside": {
-   "n": 4,
-   "mean": 298.6,
-   "median": 258.1,
-   "sd": 104.8,
-   "min": 224.8,
+   "n": 12,
+   "mean": 245.7,
+   "median": 222.2,
+   "sd": 68.2,
+   "min": 209.5,
    "max": 453.5
   }
  },
  "nearest_waterway_verified": {
-  "n": 6,
-  "mean": 354.4,
-  "median": 339.2,
-  "sd": 328.3,
+  "n": 15,
+  "mean": 251.4,
+  "median": 198.6,
+  "sd": 228.0,
   "min": 14.9,
   "max": 822.2
  },
  "nearest_river_verified": {
-  "n": 6,
-  "mean": 595.2,
-  "median": 466.2,
-  "sd": 593.6,
+  "n": 15,
+  "mean": 707.8,
+  "median": 755.8,
+  "sd": 492.5,
   "min": 22.7,
-  "max": 1564.0
+  "max": 1599.2
  },
  "visit_category_in_buffer": {
-  "行ける": 10,
-  "見るだけ": 1,
+  "行ける": 11,
+  "見るだけ": 4,
   "立入できない": 1,
   "枯渇": 1,
-  "不明": 0
+  "不明": 2
  },
  "theme_counts_in_buffer": {
-  "武甲山の水": 2,
+  "武甲山の水": 3,
   "寺社の湧水": 9,
   "歴史・伝承": 2
  },
  "duplicate_coordinate_groups": [
-  [
-   "yokoze-spring-moe018",
-   "yokoze-spring-moe019"
-  ],
   [
    "yokoze-spring-moe024",
    "yokoze-spring-moe026",
    "yokoze-spring-moe027"
   ]
  ],
+ "pref_survey_in_buffer": 11,
+ "water_temp_in_buffer": {
+  "n": 11,
+  "mean": 16.3,
+  "median": 17.0,
+  "sd": 2.4,
+  "min": 12.5,
+  "max": 18.7
+ },
  "points": [
   {
    "feature_id": "yokoze-spring-moe010",
@@ -151,32 +156,32 @@
   {
    "feature_id": "yokoze-spring-moe015",
    "name": "延命水",
-   "accuracy_rank": "B",
+   "accuracy_rank": "A",
    "verified": true,
    "in_watershed": "外",
-   "elevation_m": 269.1,
-   "nearest_waterway_m": 479.9,
+   "elevation_m": 279.2,
+   "nearest_waterway_m": 492.5,
    "nearest_waterway": "名称なし（stream）",
-   "nearest_river_m": 733.9,
+   "nearest_river_m": 755.8,
    "nearest_river": "浦山川",
    "visit_category": "行ける",
    "nearest_station": "影森駅",
-   "nearest_station_m": 480.0
+   "nearest_station_m": 530.0
   },
   {
    "feature_id": "yokoze-spring-moe016",
    "name": "知知夫滝坂水神社の清水",
-   "accuracy_rank": "C",
-   "verified": false,
-   "in_watershed": "判定不能（推定座標）",
-   "elevation_m": null,
-   "nearest_waterway_m": null,
-   "nearest_waterway": "",
-   "nearest_river_m": null,
-   "nearest_river": "",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 212.2,
+   "nearest_waterway_m": 16.0,
+   "nearest_waterway": "押堀川",
+   "nearest_river_m": 332.8,
+   "nearest_river": "荒川",
    "visit_category": "行ける",
-   "nearest_station": "",
-   "nearest_station_m": null
+   "nearest_station": "西武秩父駅",
+   "nearest_station_m": 1070.0
   },
   {
    "feature_id": "yokoze-spring-moe017",
@@ -184,29 +189,74 @@
    "accuracy_rank": "A",
    "verified": true,
    "in_watershed": "外",
-   "elevation_m": 247.2,
-   "nearest_waterway_m": 588.4,
+   "elevation_m": 247.1,
+   "nearest_waterway_m": 528.7,
    "nearest_waterway": "押堀川",
-   "nearest_river_m": 1564.0,
+   "nearest_river_m": 1599.2,
    "nearest_river": "荒川",
    "visit_category": "行ける",
    "nearest_station": "西武秩父駅",
-   "nearest_station_m": 770.0
+   "nearest_station_m": 850.0
   },
   {
-   "feature_id": "yokoze-spring-moe018",
-   "name": "妙見七つ井戸",
-   "accuracy_rank": "C",
-   "verified": false,
-   "in_watershed": "判定不能（推定座標）",
-   "elevation_m": null,
-   "nearest_waterway_m": null,
-   "nearest_waterway": "",
-   "nearest_river_m": null,
-   "nearest_river": "",
+   "feature_id": "yokoze-spring-moe018-1",
+   "name": "妙見七つ井戸（下堀の井戸）",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 221.4,
+   "nearest_waterway_m": 169.0,
+   "nearest_waterway": "名称なし（stream）",
+   "nearest_river_m": 1196.4,
+   "nearest_river": "荒川",
    "visit_category": "見るだけ",
-   "nearest_station": "",
-   "nearest_station_m": null
+   "nearest_station": "大野原駅",
+   "nearest_station_m": 1380.0
+  },
+  {
+   "feature_id": "yokoze-spring-moe018-2",
+   "name": "妙見七つ井戸（あらいの井戸）",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 221.1,
+   "nearest_waterway_m": 248.5,
+   "nearest_waterway": "名称なし（stream）",
+   "nearest_river_m": 1224.6,
+   "nearest_river": "荒川",
+   "visit_category": "見るだけ",
+   "nearest_station": "大野原駅",
+   "nearest_station_m": 1490.0
+  },
+  {
+   "feature_id": "yokoze-spring-moe018-3",
+   "name": "妙見七つ井戸（みざわの井戸）",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 221.5,
+   "nearest_waterway_m": 193.9,
+   "nearest_waterway": "名称なし（stream）",
+   "nearest_river_m": 1090.3,
+   "nearest_river": "荒川",
+   "visit_category": "見るだけ",
+   "nearest_station": "御花畑駅",
+   "nearest_station_m": 1280.0
+  },
+  {
+   "feature_id": "yokoze-spring-moe018-4",
+   "name": "妙見七つ井戸（今重の井戸）",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 222.9,
+   "nearest_waterway_m": 126.6,
+   "nearest_waterway": "名称なし（stream）",
+   "nearest_river_m": 1132.4,
+   "nearest_river": "荒川",
+   "visit_category": "見るだけ",
+   "nearest_station": "御花畑駅",
+   "nearest_station_m": 1090.0
   },
   {
    "feature_id": "yokoze-spring-moe019",
@@ -271,17 +321,62 @@
   {
    "feature_id": "yokoze-spring-moe095",
    "name": "生川延命水",
-   "accuracy_rank": "D",
-   "verified": false,
-   "in_watershed": "判定不能（推定座標）",
-   "elevation_m": null,
-   "nearest_waterway_m": null,
-   "nearest_waterway": "",
-   "nearest_river_m": null,
-   "nearest_river": "",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "内",
+   "elevation_m": 466.4,
+   "nearest_waterway_m": 50.9,
+   "nearest_waterway": "生川",
+   "nearest_river_m": 50.9,
+   "nearest_river": "生川",
    "visit_category": "行ける",
-   "nearest_station": "",
-   "nearest_station_m": null
+   "nearest_station": "芦ヶ久保駅",
+   "nearest_station_m": 3690.0
+  },
+  {
+   "feature_id": "yokoze-spring-pref-kakisawa",
+   "name": "柿沢の湧水",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 212.0,
+   "nearest_waterway_m": 207.4,
+   "nearest_waterway": "名称なし（stream）",
+   "nearest_river_m": 699.2,
+   "nearest_river": "荒川",
+   "visit_category": "不明",
+   "nearest_station": "大野原駅",
+   "nearest_station_m": 930.0
+  },
+  {
+   "feature_id": "yokoze-spring-pref-nakachika",
+   "name": "中近の湧水",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 209.5,
+   "nearest_waterway_m": 432.9,
+   "nearest_waterway": "荒川",
+   "nearest_river_m": 432.9,
+   "nearest_river": "荒川",
+   "visit_category": "不明",
+   "nearest_station": "御花畑駅",
+   "nearest_station_m": 1060.0
+  },
+  {
+   "feature_id": "yokoze-spring-pref-bukou",
+   "name": "武甲酒造の井戸（武甲山伏流水）",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 223.5,
+   "nearest_waterway_m": 246.3,
+   "nearest_waterway": "名称なし（stream）",
+   "nearest_river_m": 829.6,
+   "nearest_river": "荒川",
+   "visit_category": "行ける",
+   "nearest_station": "御花畑駅",
+   "nearest_station_m": 860.0
   }
  ]
 }

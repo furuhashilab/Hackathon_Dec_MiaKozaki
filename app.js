@@ -3,8 +3,8 @@
 (() => {
   "use strict";
 
-  const VERSION = "v0.3.2";
-  const DATA_URL = "data/yokoze_springs_v0.2.0_MK.geojson";
+  const VERSION = "v0.4.0";
+  const DATA_URL = "data/yokoze_springs_v0.3.0_MK.geojson";
   const SUMMARY_URL = "data/analysis_summary.json";
   const LAB = "https://raw.githubusercontent.com/furuhashilab/YOKOZEatlas2026/fa41c7803ca8c72c7f7dbe2ea220b131d0ceada3/data";
   const LAB_URLS = {
@@ -261,6 +261,7 @@
     if (!p.verified) b.push(`<span class="badge unk">場所は未確認</span>`);
     if (p.nearest_station) b.push(`<span class="badge">${esc(p.nearest_station)}から${km(p.nearest_station_m)}</span>`);
     if (p.nearby_fudasho) b.push(`<span class="badge fuda">札所のそば</span>`);
+    if (p.survey_water_temp_c != null) b.push(`<span class="badge temp">水温 ${p.survey_water_temp_c}℃</span>`);
     if (full) String(p.themes || "").split(" ").filter(Boolean).forEach((t) => b.push(`<span class="badge">${esc(t)}</span>`));
     return b.join("");
   }
@@ -298,6 +299,32 @@
     return `標高 <b>${Math.round(p.elevation_m)}m</b>。${esc(ws)}にあります。${esc(near + river)}。`;
   }
 
+  // 埼玉県の現地調査で測った値（数値の事実と出典リンク）
+  function surveyHTML(p) {
+    if (!p.survey_date) return "";
+    const d = new Date(p.survey_date + "T00:00:00");
+    const when = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+    const cells = [
+      p.survey_water_temp_c != null ? `<div class="m"><b>${p.survey_water_temp_c}<small>℃</small></b><span>水温${p.survey_air_temp_c != null ? `（気温 ${p.survey_air_temp_c}℃）` : ""}</span></div>` : "",
+      p.survey_flow_l_min != null ? `<div class="m"><b>${p.survey_flow_l_min}<small>L/分</small></b><span>湧き出る量</span></div>` : `<div class="m"><b>—</b><span>湧き出る量（測れず）</span></div>`,
+      p.survey_ph != null ? `<div class="m"><b>${p.survey_ph}</b><span>pH</span></div>` : "",
+    ].join("");
+    return `<div class="d-sec"><h3>県の調査で測った値</h3>
+      <div class="measures">${cells}</div>
+      <p class="note">${esc(when)}の現地調査。${p.survey_flow_point ? `量は「${esc(p.survey_flow_point)}」で測定。` : ""}</p>
+      ${p.survey_note && p.moe_row != null ? `<p class="survey-note">${esc(p.survey_note)}</p>` : ""}
+      <p class="note">出典：<a href="${esc(p.survey_source_url)}" target="_blank" rel="noopener">${esc(p.survey_source)}</a>（数値は記録票から。文は本マップでまとめたもの）</p></div>`;
+  }
+
+  function triviaHTML(p) {
+    if (!p.trivia) return "";
+    const texts = p.trivia.split(" ／ "), srcs = p.trivia_sources.split(" ／ ");
+    return `<div class="d-sec"><h3>もっと知る</h3><ul class="trivia">${texts.map((t, i) => {
+      const m = (srcs[i] || "").match(/^(.*) (https?:\/\/\S+)$/);
+      return `<li>${esc(t)}${m ? ` <a href="${esc(m[2])}" target="_blank" rel="noopener">出典：${esc(m[1])}</a>` : ""}</li>`;
+    }).join("")}</ul></div>`;
+  }
+
   function linksHTML(p) {
     const [lon, lat] = state.byId.get(p.feature_id).geometry.coordinates;
     if (p.verified) {
@@ -314,7 +341,7 @@
     const prev = i > 0 ? vis[i - 1].properties : null;
     const next = i >= 0 && i < vis.length - 1 ? vis[i + 1].properties : null;
     const howto = [
-      `<dt>行けるか</dt><dd>${esc(p.access_text)}<br><span class="note">環境省の区分：${esc(p.access)} ${esc(p.access_definition)}</span></dd>`,
+      `<dt>行けるか</dt><dd>${esc(p.access_text)}<br><span class="note">${p.access ? `環境省の区分：${esc(p.access)} ${esc(p.access_definition)}` : esc(p.access_definition)}</span></dd>`,
       `<dt>場所</dt><dd>${esc(p.address)}<br><span class="note">${esc(p.place_text)}</span></dd>`,
       p.nearest_station ? `<dt>最寄り駅</dt><dd>${esc(p.nearest_station)}から直線で約${km(p.nearest_station_m)}</dd>` : "",
       p.nearby_fudasho ? `<dt>札所</dt><dd>${esc(p.nearby_fudasho)}（300m以内）</dd>` : "",
@@ -334,7 +361,9 @@
       ${p.visit_category === "行ける" || p.visit_category === "見るだけ" ? `<button type="button" class="stamp-btn" id="stampBtn" aria-pressed="${state.visited.has(p.feature_id)}"><span class="seal">済</span>${state.visited.has(p.feature_id) ? "行った！" : "行ったら押す"}</button>` : ""}
       ${note}
       <div class="d-sec"><h3>行き方</h3><dl class="facts">${howto}</dl>${linksHTML(p)}</div>
-      ${p.verified ? `<div class="d-sec"><h3>地形のメモ</h3><p class="terrain-line">${terrainSentence(p)}</p></div>` : ""}
+      ${surveyHTML(p)}
+      ${p.elevation_m != null ? `<div class="d-sec"><h3>地形のメモ</h3><p class="terrain-line">${terrainSentence(p)}</p></div>` : ""}
+      ${triviaHTML(p)}
       <details class="src"><summary>位置の根拠と出典</summary>
         <p>精度ランク ${esc(p.accuracy_rank)}：${esc(p.accuracy_label)}（誤差の目安 ${esc(p.est_error)}）<br>
         位置：${esc(p.coord_method)}（${esc(p.coord_ref)}）${p.coord_note ? "<br>" + esc(p.coord_note) : ""}
@@ -440,7 +469,7 @@
   /* ---------- 地形で見る ---------- */
   function scatterSVG(pts) {
     // 横軸は対数（川のすぐ脇〜1.5km を見やすく）。左ほど川に近い
-    const W = 340, H = 260, L = 44, R = 14, T = 14, B = 42;
+    const W = 340, H = 320, L = 44, R = 14, T = 14, B = 42;
     const x0 = 10, x1 = 5000;
     const minY = Math.floor(Math.min(...pts.map((p) => p.elevation_m)) / 50) * 50 - 50;
     const maxY = Math.ceil(Math.max(...pts.map((p) => p.elevation_m)) / 50) * 50 + 20;
@@ -455,16 +484,19 @@
     const boxes = dots.map((d) => ({ x0: d.x - 8, x1: d.x + 8, y0: d.y - 8, y1: d.y + 8 }));
     const hit = (b) => boxes.some((q) => b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0) || b.x0 < L || b.x1 > W - 2 || b.y0 < 2;
     dots.forEach((d) => { s += `<g class="pt" tabindex="0" role="button" data-id="${esc(d.p.feature_id)}" aria-label="${esc(d.p.name)} 標高${d.p.elevation_m}m 川まで${Math.round(d.p.nearest_river_m)}m"><circle cx="${d.x}" cy="${d.y}" r="7" fill="${d.p.in_watershed === "内" ? "#5d7a52" : "#0897a6"}" stroke="#fff" stroke-width="2"/></g>`; });
+    let wellLabeled = false;
     dots.slice().sort((a, b) => a.y - b.y).forEach((d) => {
-      const name = d.p.name.replace("札所12番", "");
+      let name = d.p.name.replace("札所12番", "").replace("（武甲山伏流水）", "");
+      if (name.startsWith("妙見七つ井戸")) { if (wellLabeled) return; wellLabeled = true; name = "妙見七つ井戸（4）"; }
       const w = name.length * 11.5 + 4, h = 14;
       const cands = [[10, -7, "start"], [-10, -7, "end"], [-w / 2, -24, "start"], [-w / 2, 10, "start"], [10, 6, "start"], [-10, 6, "end"], [10, -20, "start"], [-10, -20, "end"]];
-      let pick = cands[0];
+      let pick = null;
       for (const c of cands) {
         const bx0 = c[2] === "end" ? d.x + c[0] - w : d.x + c[0];
         const b = { x0: bx0, x1: bx0 + w, y0: d.y + c[1], y1: d.y + c[1] + h };
         if (!hit(b)) { pick = c; boxes.push(b); break; }
       }
+      if (!pick) return; // 置き場所がない名前は省く（点を押せば開ける）
       s += `<text class="lbl" x="${d.x + pick[0]}" y="${d.y + pick[1] + 11}" text-anchor="${pick[2]}">${esc(name)}</text>`;
     });
     return s + "</svg>";
@@ -481,8 +513,8 @@
       <div class="story">
         <p>場所がはっきりしている <b class="n">${ver.length}</b> か所の湧き水を、標高と川からの距離で並べました。<span style="color:#5d7a52">●</span>は横瀬川の流域、<span style="color:#0897a6">●</span>は流域の外（荒川・浦山川側）です。点を押すとその湧き水を開きます。</p>
         ${scatterSVG(ver)}
-        <p>横瀬川の流域にあるのは <b>${inside.map((p) => esc(p.name)).join("</b> と <b>")}</b>。標高${Math.min(...insideElev)}〜${Math.max(...insideElev)}mの谷の中で、沢や川の近くにあります。</p>
-        <p>いちばん高いのは <b>${esc(high.name)}</b>（${Math.round(high.elevation_m)}m）で、${esc(high.nearest_river)}のほとりにあります。秩父の市街地にある龍神水と、丘陵から湧く野坂寺の水は、川から1km前後離れています。</p>
+        <p>横瀬川の流域にあるのは <b>${inside.map((p) => esc(p.name)).join("</b> と <b>")}</b>。標高${Math.min(...insideElev)}〜${Math.max(...insideElev)}mで、どれも沢や川から200m以内にあります。</p>
+        <p>いちばん高いのは <b>${esc(high.name)}</b>（${Math.round(high.elevation_m)}m）で、${esc(high.nearest_river)}のほとりにあります。秩父の市街地の湧き水（龍神水・野坂寺の水・妙見七つ井戸など）は、荒川から1km前後離れた段丘の上にあります。</p>
         <p class="note">標高は国土地理院の標高API（寺社・番地の位置の値）。川はOpenStreetMapに描かれた川・沢で、街なかの小さな水路や暗渠は入っていないことがあります。場所が未確認の ${est.length} か所（${est.map((p) => esc(p.name)).join("、")}）は、正確な位置が分からないためこの図に入れていません。</p>
       </div>`;
     $("#terrainStory").querySelectorAll(".pt").forEach((g) => {

@@ -134,6 +134,7 @@ details.src summary { cursor: pointer; min-height: 32px; }
 .story b { font-weight: 700; }
 .chart { width: 100%; height: auto; display: block; margin: 10px 0; }
 .chart text { font-size: 11px; fill: var(--ink-2); font-family: var(--gothic); }
+.chart text { pointer-events: none; }
 .chart .lbl { fill: var(--ink); font-size: 12px; font-family: var(--mincho); font-weight: 400; }
 .chart .pt { cursor: pointer; outline: none; }
 .chart .pt:hover circle, .chart .pt:focus circle { stroke: var(--ink); stroke-width: 2; }
@@ -164,6 +165,18 @@ details.src summary { cursor: pointer; min-height: 32px; }
 .dl a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--pool); color: var(--pool); text-decoration: none; font-size: 13px; }
 .dl a:hover { background: var(--pool); color: #fff; }
 .sources { padding-left: 1.2em; font-size: 12.5px; line-height: 1.8; }
+
+/* ---- 県の調査値・もっと知る ---- */
+.badge.temp { color: #0b6f7c; }
+.measures { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.measures .m { flex: 1 1 90px; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.8); border-radius: 12px; padding: 8px 10px; }
+.measures b { display: block; font-family: var(--mincho); font-size: 24px; color: var(--pool); line-height: 1.2; }
+.measures b small { font-size: 13px; margin-left: 2px; font-family: var(--gothic); }
+.measures span { font-size: 12px; color: var(--ink-2); }
+.survey-note { font-size: 14px; margin: 6px 0; }
+.trivia { padding-left: 1.1em; margin: 4px 0; font-size: 14px; }
+.trivia li { margin-bottom: 8px; }
+.trivia a { font-size: 12px; white-space: nowrap; }
 
 /* ---- スタンプの数 ---- */
 .stamp-line { font-size: 13px; color: var(--ink-2); margin: -4px 0 14px; }

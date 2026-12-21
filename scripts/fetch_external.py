@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
-EVIDENCE = RAW / "coordinate_evidence_20261221.csv"
+EVIDENCE = RAW / "coordinate_evidence_20261222.csv"
 UA = {"User-Agent": "YOKOZEatlas-springs/0.1 (furuhashilab hackathon)"}
 
 GSI_GEOCODE = "https://msearch.gsi.go.jp/address-search/AddressSearch?q="
@@ -59,15 +59,11 @@ def point_segment_m(p, a, b):
 
 def verified_points():
     rows = list(csv.DictReader(open(EVIDENCE, encoding="utf-8")))
-    alts = {}
-    for r in rows:
-        if r["role"] == "alt":
-            alts.setdefault(r["moe_row"], []).append(r)
     pts = []
     for r in rows:
-        # 検証済み＝施設・番地レベルで同定した primary（ランクA/B）
-        if r["role"] == "primary" and r["matched_level"] in ("施設", "番地"):
-            pts.append((r["moe_row"], float(r["lon"]), float(r["lat"])))
+        # 検証済み＝県調査のGPS、または施設・番地レベルで同定した primary（ランクA/B）
+        if r["role"] == "primary" and r["matched_level"] in ("湧出点(GPS)", "施設", "番地"):
+            pts.append((r["feature_key"], float(r["lon"]), float(r["lat"])))
     return pts
 
 
@@ -85,10 +81,10 @@ def cmd_elevation():
     out = RAW / f"gsi_elevation_{dt.date.today():%Y%m%d}.csv"
     with open(out, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["moe_row", "lon", "lat", "elevation_m", "hsrc", "api"])
+        w.writerow(["feature_key", "lon", "lat", "elevation_m", "hsrc", "api", "retrieved"])
         for row, lon, lat in verified_points():
             j = get_json(GSI_ELEV.format(lon=lon, lat=lat))
-            w.writerow([row, lon, lat, j["elevation"], j["hsrc"], GSI_ELEV.split("?")[0]])
+            w.writerow([row, lon, lat, j["elevation"], j["hsrc"], GSI_ELEV.split("?")[0], f"{dt.date.today()}"])
             time.sleep(0.5)
     print("wrote", out)
 
@@ -100,7 +96,7 @@ def cmd_waterway():
     out = RAW / f"osm_waterway_distance_{dt.date.today():%Y%m%d}.csv"
     with open(out, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["moe_row", "nearest_waterway_m", "nearest_waterway_osm", "nearest_waterway_class",
+        w.writerow(["feature_key", "nearest_waterway_m", "nearest_waterway_osm", "nearest_waterway_class",
                     "nearest_waterway_name", "nearest_river_m", "nearest_river_osm", "nearest_river_name",
                     "osm_timestamp", "overpass_query"])
         for row, lon, lat in verified_points():
