@@ -70,8 +70,6 @@ button { font: inherit; color: inherit; }
 .search-row input, .search-row select { border: 0; border-bottom: 1px solid var(--ink-2); background: transparent; border-radius: 0; padding: 6px 2px; font-size: 16px; }
 .search-row input { flex: 1; }
 .search-row select { font-size: 13px; max-width: 112px; cursor: pointer; }
-.tour-btn { border: 1px solid var(--pool); background: transparent; color: var(--pool); padding: 0 12px; cursor: pointer; font-size: 13px; white-space: nowrap; border-radius: 999px; }
-.tour-btn[aria-pressed="true"] { background: var(--pool); color: #fff; }
 .count { font-size: 12px; color: var(--ink-2); margin: 14px 0 4px; }
 .toggle-line { font-size: 12.5px; display: block; margin: 14px 0 0; color: var(--ink-2); }
 
@@ -162,6 +160,36 @@ details.src summary { cursor: pointer; min-height: 32px; }
 .dl a:hover { background: var(--pool); color: #fff; }
 .sources { padding-left: 1.2em; font-size: 12.5px; line-height: 1.8; }
 
+/* ---- 湧き水の旅 ---- */
+.journey-btn { display: block; width: 100%; text-align: left; border: 0; cursor: pointer; margin: 0 0 14px; padding: 14px 18px; background: var(--pool); color: #fff; font-family: var(--mincho); font-weight: 800; font-size: 19px; letter-spacing: .04em; position: relative; overflow: hidden; }
+.journey-btn span { display: block; font-family: var(--gothic); font-weight: 400; font-size: 12px; opacity: .8; letter-spacing: 0; margin-top: 2px; }
+.journey-btn::after { content: ""; position: absolute; right: -26px; top: 50%; width: 92px; height: 92px; margin-top: -46px; border-radius: 50%;
+  background: radial-gradient(circle, transparent 0 18px, rgba(127,224,230,.6) 19px 20px, transparent 21px 32px, rgba(127,224,230,.4) 33px 34px, transparent 35px 45px, rgba(127,224,230,.25) 46px 47px, transparent 48px); }
+.journey-btn:hover { background: #0e4b5b; }
+.stamp-line { font-size: 13px; color: var(--ink-2); margin: -4px 0 14px; }
+.stamp-line b { color: #a07a14; font-family: var(--mincho); font-size: 17px; }
+.story-card { position: absolute; left: 24px; bottom: 34px; width: min(440px, calc(100% - 48px)); background: rgba(247,248,246,.96); z-index: 3; padding: 18px 22px 14px; border-left: 4px solid var(--spring); box-shadow: 0 6px 30px rgba(11,61,74,.18); }
+.story-step { font-size: 12px; color: var(--ink-2); display: flex; gap: 6px; align-items: center; }
+.story-step i { display: inline-block; width: 18px; height: 3px; background: var(--hair); }
+.story-step i.on { background: var(--spring); }
+.story-card h2 { font-family: var(--mincho); font-weight: 800; font-size: 26px; line-height: 1.3; margin: 8px 0 8px; letter-spacing: .03em; }
+.story-card p { font-family: var(--mincho); font-weight: 600; font-size: 15px; line-height: 1.9; margin: 0 0 6px; }
+.story-card .src-note { font-family: var(--gothic); font-weight: 400; font-size: 11.5px; color: var(--ink-2); }
+.story-nav { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.story-nav button { border: 1px solid var(--pool); background: transparent; color: var(--pool); border-radius: 999px; padding: 0 14px; min-height: 40px; cursor: pointer; font-size: 13.5px; }
+.story-nav button.primary { background: var(--pool); color: #fff; }
+.story-nav .spacer { flex: 1; }
+.story-nav .quiet { border-color: transparent; color: var(--ink-2); padding: 0 6px; }
+.story-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; }
+.story-links button { border: 0; background: none; color: var(--spring); font-family: var(--mincho); font-weight: 800; font-size: 15px; cursor: pointer; padding: 2px 0; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- スタンプ ---- */
+.stamp-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 8px; border-radius: 999px; border: 1.5px dashed #b8901f; background: transparent; color: #7a5c0c; cursor: pointer; font-family: var(--mincho); font-weight: 800; font-size: 15px; margin: 4px 0 6px; }
+.stamp-btn .seal { width: 30px; height: 30px; border-radius: 50%; border: 1.5px dashed #b8901f; display: grid; place-items: center; font-size: 13px; }
+.stamp-btn[aria-pressed="true"] { border-style: solid; background: #f6ecc9; }
+.stamp-btn[aria-pressed="true"] .seal { border-style: solid; background: #c9a227; color: #fff; transform: rotate(-12deg); }
+.card .got { font-family: var(--mincho); font-size: 12px; color: #fff; background: #c9a227; border-radius: 50%; width: 20px; height: 20px; display: inline-grid; place-items: center; margin-left: 6px; vertical-align: 3px; transform: rotate(-12deg); }
+
 /* ---- 地図の上 ---- */
 .maplibregl-popup-content { border-radius: 2px; padding: 6px 12px; font-family: var(--mincho); font-weight: 800; font-size: 15px; color: var(--ink); box-shadow: 0 1px 0 var(--hair); }
 .maplibregl-popup-close-button { display: none; }
@@ -197,4 +225,7 @@ dialog::backdrop { background: rgba(11,61,74,.45); }
   [role="tabpanel"] { padding: 14px 18px 28px; }
   .lead { font-size: 17px; }
   .d-head h2 { font-size: 24px; }
+  .story-card { left: 10px; right: 54px; bottom: auto; top: 10px; width: auto; padding: 12px 14px 10px; }
+  .story-card h2 { font-size: 20px; margin: 4px 0; }
+  .story-card p { font-size: 13.5px; line-height: 1.75; }
 }

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho+B1:wght@600;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=0.2.1">
+<link rel="stylesheet" href="styles.css?v=0.3.0">
 </head>
 <body>
 <header class="band">
@@ -27,7 +27,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7 3.6 3.6 0 0 1 .1-2.7s.9-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg>
     </a>
     <a class="atlas" href="https://github.com/furuhashilab/YOKOZEatlas2026" target="_blank" rel="noopener">YOKOZE Atlas</a>
-    <span class="version" id="version">v0.2.0</span>
+    <span class="version" id="version">v0.3.0</span>
   </nav>
 </header>
 
@@ -45,6 +45,8 @@
     <section role="tabpanel" id="tab-find" aria-labelledby="t-find">
       <div id="listView">
         <p class="lead" id="lead"></p>
+        <button type="button" class="journey-btn" id="journeyBtn">湧き水の旅をはじめる<span>武甲山のふもとから7つの場面で</span></button>
+        <p class="stamp-line" id="stampLine"></p>
         <div class="chips" role="radiogroup" aria-label="目的で絞り込む" id="purposeChips"></div>
         <div class="search-row">
           <input type="search" id="search" placeholder="名前・地名" aria-label="湧き水を検索">
@@ -53,7 +55,6 @@
             <option value="station">駅から近い順</option>
             <option value="elev">標高の高い順</option>
           </select>
-          <button type="button" class="tour-btn" id="tourBtn" aria-pressed="false" aria-label="湧き水を順にめぐる">▶ めぐる</button>
         </div>
         <p class="count" id="count" aria-live="polite"></p>
         <ul class="cards" id="cards"></ul>
@@ -137,6 +138,7 @@
   <div class="map-wrap">
     <div id="map" role="region" aria-label="地図"></div>
     <div class="status" id="status" role="status" aria-live="polite"></div>
+    <section class="story-card" id="storyCard" hidden aria-live="polite" aria-label="湧き水の旅"></section>
   </div>
 </main>
 
@@ -157,6 +159,6 @@
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/dist/pmtiles.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script>
-<script src="app.js?v=0.2.1"></script>
+<script src="app.js?v=0.3.0"></script>
 </body>
 </html>
