@@ -6,16 +6,10 @@
 | --- | --- | --- |
 | `yokoze_springs_v0.3.0_MK.geojson` | 公開用 Point GeoJSON（WGS84、座標が得られた27件） | ○ CC BY 4.0 |
 | `yokoze_springs_v0.3.0_MK.csv` | 公開用 CSV（UTF-8 BOM付き、全28件。座標不明の1件は lon/lat 空欄） | ○ CC BY 4.0 |
-| `yokoze_springs_v0.3.0_MK.xlsx` | 統合確認用（公開データ／環境省原本／座標根拠／精度ランクの4シート） | ○ CC BY 4.0 |
-| `analysis_summary.json` | 件数・標高・距離の集計結果（`scripts/build_dataset.py` が出力） | ○ CC BY 4.0 |
-| `raw/moe_saitama_springs_candidates_20261221.json` | 環境省「埼玉県の代表的な湧水」の該当22行（原文のまま） | ○ PDL1.0 |
-| `raw/coordinate_evidence_20261222.csv` | 座標の根拠（資料・地物ID・一致レベル）。`feature_key` 単位 | ○ CC BY 4.0 |
-| `raw/saitama_pref_survey_facts_20261222.csv` | 埼玉県 湧水地調査の測定値（GPS座標・水温・気温・pH・EC・湧出量・調査日）と記録票PDFへのリンク。`note_own` は本プロジェクトの文 | △ 数値の事実のみ。県サイトは転載に許可が必要なため、正式配布前に県へ確認推奨 |
-| `raw/extra_springs_20261222.json` | 県の調査だけにある対象範囲内の湧水3か所（説明文は本プロジェクトの文） | ○ CC BY 4.0（名称・所在地は県資料の事実） |
-| `raw/trivia_20261222.csv` | 出典付きの補足情報（文は本プロジェクトで作成） | ○ CC BY 4.0 |
-| `raw/gsi_elevation_20261222.csv` | 確認済み地点の標高（国土地理院 標高API） | ○ |
-| `raw/osm_waterway_distance_20261222.csv` | 確認済み地点から最寄り水路・河川までの距離（OSM） | ○ |
-| `raw/osm_poi_20261222.csv` | 駅7・札所3・武甲山の位置（OSM、Nominatim/Overpass） | ○ ODbL（非実質的部分） |
+| `yokoze_springs_v0.3.0_MK.xlsx` | 統合確認用（公開データ／環境省原本／座標根拠／県調査の測定値／補足情報／精度ランク） | ○ CC BY 4.0 |
+| `analysis_summary.json` | 件数・標高・距離の集計結果（`code/build_dataset.py` が出力） | ○ CC BY 4.0 |
+
+元データ（RAW）は [code/raw/](../code/raw/README.md) にあります。
 
 件数の対応：CSV・XLSX「公開データ」は28行（環境省22行のうち妙見七つ井戸を4井戸に分けて25行＋県調査のみ3行）。GeoJSONは座標不明の `yokoze-spring-moe011`（不動名水）を除く27件。主キーは `feature_id`：環境省の湧水は `yokoze-spring-moe` + 表の行番号3桁（妙見七つ井戸は `-1`〜`-4`）、県調査のみの湧水は `yokoze-spring-pref-<名前>`。
 
@@ -23,11 +17,11 @@
 
 - 原典：環境省 湧水保全ポータルサイト「[埼玉県の代表的な湧水](https://www.env.go.jp/water/yusui/result/sub2/saitama.html)」（2026-12-21 取得、全101件）
 - 対象範囲：研究室の横瀬町行政界3kmバッファ（[YOKOZEatlas2026 Issue #25](https://github.com/furuhashilab/YOKOZEatlas2026/issues/25)、コミット `fa41c78`）
-- 3kmバッファに掛かりうる秩父市・横瀬町・飯能市・皆野町の22行を抽出し、すべてについて座標を検討しました。うち13件がバッファ内です（検証済み6件、推定7件）。
+- 3kmバッファに掛かりうる秩父市・横瀬町・飯能市・皆野町の22行を抽出し、すべてについて座標を検討しました。埼玉県の調査で位置が分かった湧水を合わせ、バッファ内は19か所です（位置を確認できたA・B 15か所、地区名までのC 4か所）。
 
 ## 座標の決め方と精度ランク
 
-原表には緯度経度がなく、所在地（住所）と説明文だけです。そこで、次の独立した2種類の資料で位置を照合しました。
+原表には緯度経度がなく、所在地（住所）と説明文だけです。埼玉県の現地調査でGPS測定された湧水はその位置を使い、それ以外は次の独立した2種類の資料で位置を照合しました。
 
 1. **国土地理院 住所検索API**：所在地文字列を検索し、一致したレベル（番地／大字・町／市町村）を記録
 2. **OpenStreetMap（Overpass API・Nominatim）**：説明文に出てくる寺社・集落名の地物を検索し、OSMのID付きで記録
@@ -94,8 +88,8 @@
 
 ## 標高・距離の算出
 
-- 標高：国土地理院 標高API（`getelevation.php`）。6件すべて1mレーザDEM由来。地点は施設の位置で、湧出点の標高ではありません。
-- 水路距離：Overpass API で `way["waterway"~"^(river|stream)$"](35.90,139.05,36.04,139.21)` を取得（OSMデータ時点 2026-12-21T14:41:21Z）。各地点から全線分への最短距離を、地点中心の正距円筒近似で計算（`scripts/fetch_external.py` の `point_segment_m`）。
+- 標高：国土地理院 標高API（`getelevation.php`）。県調査のGPS地点は湧出点、Bランクは施設・番地の位置の標高です。
+- 水路距離：Overpass API で `way["waterway"~"^(river|stream)$"](35.90,139.05,36.04,139.21)` を取得（OSMデータ時点 2026-12-21T14:41:21Z）。各地点から全線分への最短距離を、地点中心の正距円筒近似で計算（`code/fetch_external.py` の `point_segment_m`）。
 
 ## ライセンス
 
@@ -105,11 +99,4 @@
 - 座標の照合に用いたOSM地物の座標（5点）、駅・札所・山の位置（11点）と水路距離：© OpenStreetMap contributors（ODbL 1.0）。OSMFの「非実質的部分（insubstantial）」の指針の範囲の利用として出典を表示しています。
 - 国土地理院 住所検索API・標高API：国土地理院コンテンツ利用規約に従い出典を表示。
 
-### 配布しないデータ
-
-| データ | 理由 |
-| --- | --- |
-| 横瀬町行政界・3kmバッファ | OSM由来（ODbL）。研究室リポジトリから直接読み込むだけにし、本リポジトリでは再配布しない |
-| 横瀬川流域界 | 国土数値情報W12（流域界・非集水域）。個別ページに使用許諾条件（商用可／非商用）の記載がなく、旧利用約款準拠の扱いで再配布条件を確定できないため、研究室リポジトリから読み込むのみ |
-| 国土数値情報W05 河川 | 使用許諾条件が「非商用」で、研究室の基本方針（商用利用可能なオープンデータのみ）に合わないため不使用。河川は OSM（OpenFreeMapのベクタタイル）で表示 |
-| 全国湧き水マップ（tabi2.lol / LivLog） | 「All rights reserved」表記でデータの再配布条件が確認できず、APIも未使用。環境省の原表から作成 |
+配布しないデータとその理由は [code/raw/README.md](../code/raw/README.md#置いていないデータ) にまとめています。

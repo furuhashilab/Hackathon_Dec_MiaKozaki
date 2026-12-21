@@ -2,17 +2,17 @@
 """
 外部APIから座標の参考値・標高・最寄り水路距離を取得する（再現用スクリプト）
 
-  python3 scripts/fetch_external.py geocode     # 国土地理院 住所検索API で所在地を照合（結果は標準出力）
-  python3 scripts/fetch_external.py elevation   # 検証済み地点の標高 → data/raw/gsi_elevation_YYYYMMDD.csv
-  python3 scripts/fetch_external.py waterway    # OSM水路（Overpass API）との最短距離 → data/raw/osm_waterway_distance_YYYYMMDD.csv
-  python3 scripts/fetch_external.py selftest    # 距離計算関数の自己テスト（ネットワーク不要）
+  python3 code/fetch_external.py geocode     # 国土地理院 住所検索API で所在地を照合（結果は標準出力）
+  python3 code/fetch_external.py elevation   # 検証済み地点の標高 → code/raw/gsi_elevation_YYYYMMDD.csv
+  python3 code/fetch_external.py waterway    # OSM水路（Overpass API）との最短距離 → code/raw/osm_waterway_distance_YYYYMMDD.csv
+  python3 code/fetch_external.py selftest    # 距離計算関数の自己テスト（ネットワーク不要）
 
 注意
-- v0.1.0 の data/raw/*.csv は 2026-12-21 にブラウザ上で同じAPI・同じ計算式を使って取得した値です
+- v0.1.0 の code/raw/*.csv は 2026-12-21 にブラウザ上で同じAPI・同じ計算式を使って取得した値です
   （作業環境のネットワーク制限で本スクリプトから直接取得できなかったため）。本スクリプトを
   再実行すると、OSMの更新により距離が変わる場合があります。
 - 座標の根拠（どの資料のどの地物に同定したか）は人の判断を含むため、
-  data/raw/coordinate_evidence_YYYYMMDD.csv を手で編集して管理します。本スクリプトは
+  code/raw/coordinate_evidence_YYYYMMDD.csv を手で編集して管理します。本スクリプトは
   その primary 座標を読み、標高と水路距離だけを機械的に計算します。
 - Overpass API は公共サービスです。連続実行は避けてください。
 """
@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw"
+RAW = ROOT / "code" / "raw"
 EVIDENCE = RAW / "coordinate_evidence_20261222.csv"
 UA = {"User-Agent": "YOKOZEatlas-springs/0.1 (furuhashilab hackathon)"}
 

@@ -2,7 +2,7 @@
 """
 横瀬町周辺 湧水データセットの構築（再現用スクリプト）
 
-入力（data/raw/ 以下。取得手順は scripts/fetch_external.py と data/README.md を参照）
+入力（code/raw/ 以下。取得手順は code/fetch_external.py と code/raw/README.md を参照）
   - moe_saitama_springs_candidates_20261221.json  環境省「埼玉県の代表的な湧水」の該当行
   - coordinate_evidence_20261222.csv              座標の根拠（県調査GPS / GSI住所検索 / OSM施設照合）
   - saitama_pref_survey_facts_20261222.csv        埼玉県 湧水地調査の測定値（数値の事実のみ。出典PDFへのリンク付き）
@@ -19,7 +19,7 @@
   - yokoze_springs_<VERSION>_MK.geojson / .csv / .xlsx
   - analysis_summary.json
 
-使い方:  python3 scripts/build_dataset.py
+使い方:  python3 code/build_dataset.py
 依存:    shapely, openpyxl
 """
 import csv
@@ -33,7 +33,7 @@ from pathlib import Path
 from shapely.geometry import Point, shape
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw"
+RAW = ROOT / "code" / "raw"
 OUT = ROOT / "data"
 CACHE = ROOT / ".cache" / "lab"
 VERSION = "v0.3.0"
@@ -306,7 +306,7 @@ def main():
     gj = {"type": "FeatureCollection",
           "name": STEM,
           "metadata": {"version": VERSION, "license": "CC BY 4.0（出典表示: 環境省ホームページ（PDL1.0）を加工して作成、座標は国土地理院住所検索API・© OpenStreetMap contributors を参照）",
-                       "generated_by": "scripts/build_dataset.py"},
+                       "generated_by": "code/build_dataset.py"},
           "pois": [{"kind": p["kind"], "name": p["name"], "lon": float(p["lon"]), "lat": float(p["lat"]), "osm_ref": p["osm_ref"]} for p in pois],
           "features": feats}
     (OUT / f"{STEM}.geojson").write_text(json.dumps(gj, ensure_ascii=False, indent=1), encoding="utf-8")
