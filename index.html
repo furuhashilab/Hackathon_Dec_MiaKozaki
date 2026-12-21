@@ -2,9 +2,9 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>横瀬 湧水マップ | YOKOZE Atlas</title>
-<meta name="description" content="横瀬町行政界3kmバッファ内の湧水地点を、横瀬川流域・河川・標高との位置関係から可視化・分析するウェブマップ（YOKOZE Atlas 2026 ハッカソン成果物）">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>横瀬 湧水マップ｜武甲山のふもとの湧き水をたずねる</title>
+<meta name="description" content="横瀬町と周辺（行政界3kmバッファ）の湧き水13か所を、行けるかどうか・由来・行き方・地形とのつながりから探せるウェブマップ。YOKOZE Atlas 2026 ハッカソン成果物。">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
 <link rel="stylesheet" href="styles.css">
@@ -13,7 +13,10 @@
 <header class="app-header">
   <a class="brand" href="./" id="titleLink" aria-label="トップに戻る">
     <img src="assets/logo.svg" alt="" width="32" height="32">
-    <span class="brand-text"><span class="brand-title">横瀬 湧水マップ</span><span class="version" id="version">v0.1.0</span></span>
+    <span class="brand-text">
+      <span class="brand-title">横瀬 湧水マップ <span class="version" id="version">v0.2.0</span></span>
+      <span class="brand-sub">武甲山のふもとの湧き水をたずねる</span>
+    </span>
   </a>
   <nav class="header-links">
     <a href="https://github.com/furuhashilab/YOKOZEatlas2026" target="_blank" rel="noopener">YOKOZE Atlas</a>
@@ -28,73 +31,102 @@
   <aside class="panel" id="panel" aria-label="操作パネル">
     <button type="button" class="sheet-handle" id="sheetHandle" aria-label="パネルを開閉" aria-expanded="true"><span></span></button>
     <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" aria-controls="tab-points" id="t-points">地点</button>
-      <button role="tab" aria-selected="false" aria-controls="tab-layers" id="t-layers">レイヤー</button>
-      <button role="tab" aria-selected="false" aria-controls="tab-analysis" id="t-analysis">分析</button>
-      <button role="tab" aria-selected="false" aria-controls="tab-about" id="t-about">出典</button>
+      <button role="tab" aria-selected="true" aria-controls="tab-find" id="t-find">さがす</button>
+      <button role="tab" aria-selected="false" aria-controls="tab-terrain" id="t-terrain">地形で見る</button>
+      <button role="tab" aria-selected="false" aria-controls="tab-before" id="t-before">たずねる前に</button>
+      <button role="tab" aria-selected="false" aria-controls="tab-data" id="t-data">データ</button>
     </div>
 
-    <section role="tabpanel" id="tab-points" aria-labelledby="t-points">
-      <div class="search-row">
-        <input type="search" id="search" placeholder="名称・所在地で検索" aria-label="湧水を検索">
-        <button type="button" class="tour-btn" id="tourBtn" aria-pressed="false" aria-label="地点巡回を再生">▶ 巡回</button>
+    <!-- さがす -->
+    <section role="tabpanel" id="tab-find" aria-labelledby="t-find">
+      <div id="listView">
+        <p class="lead" id="lead"></p>
+        <div class="chips" role="radiogroup" aria-label="目的で絞り込む" id="purposeChips"></div>
+        <div class="search-row">
+          <input type="search" id="search" placeholder="名前・地名" aria-label="湧き水を検索">
+          <select id="sortSel" aria-label="並び順">
+            <option value="rec">おすすめ順</option>
+            <option value="station">駅から近い順</option>
+            <option value="elev">標高の高い順</option>
+          </select>
+          <button type="button" class="tour-btn" id="tourBtn" aria-pressed="false" aria-label="湧き水を順にめぐる">▶ めぐる</button>
+        </div>
+        <p class="count" id="count" aria-live="polite"></p>
+        <ul class="cards" id="cards"></ul>
+        <label class="toggle-line"><input type="checkbox" id="showOutside"> 対象範囲（横瀬町＋3km）の外の湧き水も表示</label>
       </div>
-      <fieldset class="filters">
-        <legend>座標精度</legend>
-        <label><input type="checkbox" value="A" checked> <span class="chip chip-A">A</span> 2資料一致</label>
-        <label><input type="checkbox" value="B" checked> <span class="chip chip-B">B</span> 施設・番地</label>
-        <label><input type="checkbox" value="C" checked> <span class="chip chip-C">C</span> 大字代表点</label>
-        <label><input type="checkbox" value="D" checked> <span class="chip chip-D">D</span> 町代表点</label>
-      </fieldset>
-      <label class="toggle-line"><input type="checkbox" id="showOutside"> 対象範囲（3kmバッファ）外の候補も表示</label>
-      <p class="count" id="count" aria-live="polite"></p>
-      <ul class="point-list" id="pointList"></ul>
+      <article id="detailView" hidden aria-live="polite"></article>
     </section>
 
-    <section role="tabpanel" id="tab-layers" aria-labelledby="t-layers" hidden>
+    <!-- 地形で見る -->
+    <section role="tabpanel" id="tab-terrain" aria-labelledby="t-terrain" hidden>
+      <div id="terrainStory"></div>
+      <div class="view-btns">
+        <button type="button" id="viewBuko">武甲山を3Dで見る</button>
+        <button type="button" id="viewWs">横瀬川の流域を見る</button>
+        <button type="button" id="viewFlat">平面に戻す</button>
+      </div>
+      <h3>地図に重ねる</h3>
       <ul class="layer-list">
-        <li><label><input type="checkbox" data-layer="springs" checked> <span class="sw sw-spring"></span>湧水地点</label></li>
-        <li><label><input type="checkbox" data-layer="town" checked> <span class="sw sw-town"></span>横瀬町 行政界</label></li>
-        <li><label><input type="checkbox" data-layer="buffer" checked> <span class="sw sw-buffer"></span>対象範囲（行政界3kmバッファ）</label></li>
-        <li><label><input type="checkbox" data-layer="watershed" checked> <span class="sw sw-ws"></span>横瀬川 流域界</label></li>
-        <li><label><input type="checkbox" data-layer="rivers" checked> <span class="sw sw-river"></span>河川・水路（OSM）</label></li>
-        <li><label><input type="checkbox" data-layer="relief"> <span class="sw sw-relief"></span>標高（色別標高図）</label></li>
-        <li><label><input type="checkbox" data-layer="hillshade" checked> <span class="sw sw-hill"></span>陰影起伏（Mapterhorn）</label></li>
+        <li><label><input type="checkbox" data-layer="watershed" checked> <span class="sw sw-ws"></span>横瀬川の流域</label></li>
+        <li><label><input type="checkbox" data-layer="rivers" checked> <span class="sw sw-river"></span>川・沢（OSM）</label></li>
+        <li><label><input type="checkbox" data-layer="relief"> <span class="sw sw-relief"></span>標高の色分け</label></li>
+        <li><label><input type="checkbox" data-layer="hillshade" checked> <span class="sw sw-hill"></span>山の陰影</label></li>
         <li><label><input type="checkbox" data-layer="terrain"> <span class="sw sw-3d"></span>3D地形</label></li>
+        <li><label><input type="checkbox" data-layer="stations" checked> <span class="sw sw-st"></span>駅</label></li>
+        <li><label><input type="checkbox" data-layer="town" checked> <span class="sw sw-town"></span>横瀬町の境界</label></li>
+        <li><label><input type="checkbox" data-layer="buffer"> <span class="sw sw-buffer"></span>対象範囲（境界から3km）</label></li>
       </ul>
-      <p class="note">行政界・バッファ・流域界は <a href="https://github.com/furuhashilab/YOKOZEatlas2026" target="_blank" rel="noopener">YOKOZEatlas2026</a> のファイルを直接読み込んでいます（本リポジトリでは再配布していません）。</p>
-      <div class="legend" aria-label="凡例">
-        <h3>湧水地点の凡例</h3>
-        <p><span class="dot dot-verified"></span>検証済み（A/B）…分析対象</p>
-        <p><span class="dot dot-est"></span>推定座標（C/D）…分析から除外</p>
-      </div>
     </section>
 
-    <section role="tabpanel" id="tab-analysis" aria-labelledby="t-analysis" hidden>
-      <div id="analysis"></div>
+    <!-- たずねる前に -->
+    <section role="tabpanel" id="tab-before" aria-labelledby="t-before" hidden>
+      <h3>このマップの湧き水について</h3>
+      <p>環境省がまとめた「埼玉県の代表的な湧水」のうち、横瀬町とその周り（町の境界から3km以内）にある13か所です。多くは寺社の境内や山すそにあり、地域の人が守ってきた水です。</p>
+      <h3>行く前に知っておきたいこと</h3>
+      <ul class="tips">
+        <li><b>飲めるかどうかは確認されていません。</b>環境省の資料に水質の記載はありません。飲む場合は現地の案内に従い、自己判断でお願いします。</li>
+        <li><b>寺社の境内では参拝の方や管理者の迷惑にならないように。</b>汲むときは量を控えめに、静かに。</li>
+        <li><b>「立入できない」「見るだけ」の場所には近づかないでください。</b>私有地や危険な場所の場合があります。</li>
+        <li><b>山の湧水は登山の装備で。</b>道や天候の情報は事前に確かめてください。</li>
+        <li><b>現況は変わります。</b>冠岩の清水は資料に「現在は枯渇」とあります。季節によって水が少ない湧水もあります。</li>
+      </ul>
+      <h3>アクセスの表示</h3>
+      <dl class="legend-dl">
+        <dt><span class="drop d-go"></span>近くまで行ける</dt><dd>環境省の区分「◎ 可（目視、近接）」</dd>
+        <dt><span class="drop d-see"></span>見るだけ</dt><dd>「○ 可（目視のみ）」</dd>
+        <dt><span class="drop d-no"></span>立入できない</dt><dd>「× 不可」</dd>
+        <dt><span class="drop d-dry"></span>枯渇</dt><dd>資料に「枯渇している」と記載</dd>
+        <dt><span class="ring"></span>場所が未確認</dt><dd>資料が地区名までしかなく、正確な場所が分かっていない湧き水。地図では白い「?」の水滴（地区の代表点）で示し、選ぶと目安の範囲を点線の円で表示します。</dd>
+      </dl>
     </section>
 
-    <section role="tabpanel" id="tab-about" aria-labelledby="t-about" hidden>
-      <h3>この地図について</h3>
-      <p>環境省「埼玉県の代表的な湧水」のうち、横瀬町行政界3kmバッファ内の湧水を、座標の根拠と精度を明記して整理しました。原表に緯度経度はないため、国土地理院の住所検索とOpenStreetMapの施設を照合して位置を決めています。</p>
+    <!-- データ -->
+    <section role="tabpanel" id="tab-data" aria-labelledby="t-data" hidden>
       <h3>ダウンロード</h3>
       <p class="dl">
-        <a href="data/yokoze_springs_v0.1.0_MK.geojson" download>GeoJSON</a>
-        <a href="data/yokoze_springs_v0.1.0_MK.csv" download>CSV</a>
-        <a href="data/yokoze_springs_v0.1.0_MK.xlsx" download>XLSX</a>
+        <a href="data/yokoze_springs_v0.2.0_MK.geojson" download>GeoJSON</a>
+        <a href="data/yokoze_springs_v0.2.0_MK.csv" download>CSV</a>
+        <a href="data/yokoze_springs_v0.2.0_MK.xlsx" download>XLSX</a>
       </p>
-      <p class="note">ダウンロード対象は再配布条件を確認した湧水データのみです（CC BY 4.0。出典：環境省ホームページ〔PDL1.0〕を加工して作成）。行政界・流域界は配布していません。</p>
+      <p class="note">湧き水のデータのみ（CC BY 4.0。出典：環境省ホームページ〔PDL1.0〕を加工して作成）。行政界・流域界は配布していません。</p>
+      <h3>位置の確かさ（精度ランク）</h3>
+      <dl class="legend-dl small">
+        <dt>A</dt><dd>独立した2つの資料（番地と施設）が50m以内で一致</dd>
+        <dt>B</dt><dd>説明文の寺社・番地に同定（1資料）</dd>
+        <dt>C</dt><dd>大字・集落の代表点（推定）</dd>
+        <dt>D</dt><dd>町の代表点（推定）</dd>
+      </dl>
+      <p class="note">環境省の表には緯度経度がないため、国土地理院の住所検索とOpenStreetMapの寺社・集落を照合して位置を決めました。A・Bの6か所だけを標高や川との距離の分析に使い、C・Dは「場所が未確認」として範囲で表示しています。詳しくは <a href="https://github.com/furuhashilab/Hackathon_Dec_MiaKozaki/blob/main/data/README.md" target="_blank" rel="noopener">data/README.md</a>。</p>
       <h3>出典</h3>
       <ul class="sources">
-        <li>湧水の名称・所在地・概要：<a href="https://www.env.go.jp/water/yusui/result/sub2/saitama.html" target="_blank" rel="noopener">環境省 湧水保全ポータルサイト</a>（公共データ利用規約1.0）を加工して作成</li>
-        <li>座標の照合：国土地理院 住所検索API、© OpenStreetMap contributors（ODbL）</li>
-        <li>標高値：国土地理院 標高API／色別標高図：地理院タイル</li>
-        <li>行政界・3kmバッファ：YOKOZEatlas2026（元データ © OpenStreetMap contributors, ODbL）</li>
-        <li>横瀬川流域界：YOKOZEatlas2026（国土数値情報 流域界・非集水域W12〔国土交通省〕由来）</li>
-        <li>背景地図：OpenFreeMap © OpenMapTiles, © OpenStreetMap contributors</li>
-        <li>地形：Mapterhorn</li>
+        <li>湧水の名称・所在地・説明・アクセス区分：<a href="https://www.env.go.jp/water/yusui/result/sub2/saitama.html" target="_blank" rel="noopener">環境省 湧水保全ポータルサイト</a>（公共データ利用規約1.0）を加工して作成</li>
+        <li>位置の照合・駅・札所：国土地理院 住所検索API、© OpenStreetMap contributors（ODbL）</li>
+        <li>標高：国土地理院 標高API／標高の色分け：地理院タイル（色別標高図）</li>
+        <li>行政界・3kmバッファ・横瀬川流域界：<a href="https://github.com/furuhashilab/YOKOZEatlas2026" target="_blank" rel="noopener">YOKOZEatlas2026</a>（OSM由来／国土数値情報 流域界W12）</li>
+        <li>背景地図：OpenFreeMap © OpenMapTiles, © OpenStreetMap contributors／地形：Mapterhorn</li>
       </ul>
-      <p class="note">ウェブマップのコード・データ：CC BY 4.0（第三者データは各ライセンスに従います）｜データ取得日 2026-12-21</p>
+      <p class="note">ウェブマップのコード・データ：CC BY 4.0（第三者データは各ライセンスに従います）｜データ取得 2026-12-21〜22</p>
     </section>
   </aside>
 
@@ -110,7 +142,7 @@
     <label>トップページ
       <span class="copy-row"><input type="text" readonly id="shareTop"><button type="button" data-copy="shareTop">コピー</button></span>
     </label>
-    <label id="sharePointWrap" hidden>選択中の地点
+    <label id="sharePointWrap" hidden>選んでいる湧き水
       <span class="copy-row"><input type="text" readonly id="sharePoint"><button type="button" data-copy="sharePoint">コピー</button></span>
     </label>
     <p class="copied" id="copied" aria-live="polite"></p>

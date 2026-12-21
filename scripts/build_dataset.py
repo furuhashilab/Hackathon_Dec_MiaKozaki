@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data"
 CACHE = ROOT / ".cache" / "lab"
-VERSION = "v0.1.0"
+VERSION = "v0.2.0"
 STEM = f"yokoze_springs_{VERSION}_MK"
 
 LAB_COMMIT = "fa41c7803ca8c72c7f7dbe2ea220b131d0ceada3"
@@ -52,6 +52,47 @@ RANKS = {
     "D": ("推定（市町村の代表点）", "数km"),
     "X": ("座標不明（住所検索で特定できず）", "—"),
 }
+
+
+ACCESS = {  # 環境省ページの「アクセス制限の定義」
+    "☆": ("近くで見て触れられる", "可（目視、近接、触れる）"),
+    "◎": ("近くまで行ける", "可（目視、近接）"),
+    "○": ("見るだけ（近づけない）", "可（目視のみ）"),
+    "×": ("立ち入りできない", "不可"),
+    "―": ("不明", "不明"),
+}
+THEMES = [  # 概要等の語句から付けるテーマ（キーワード一致。解釈は加えない）
+    ("武甲山の水", r"武甲山"),
+    ("寺社の湧水", r"寺|神社|観音|不動|水神|龍神社|札所|大日堂"),
+    ("歴史・伝承", r"旧跡|伝え|神事|銘仙|最古|染色"),
+]
+
+
+def visit_category(row):
+    if "枯渇" in row["湧水保全活動"] or "枯渇" in row["概要等"]:
+        return "枯渇"
+    a = row["アクセス"]
+    if a in ("☆", "◎"):
+        return "行ける"
+    if a == "○":
+        return "見るだけ"
+    if a == "×":
+        return "立入できない"
+    return "不明"
+
+
+def place_text(rank, prim):
+    if rank in ("A", "B"):
+        return "地図の位置は施設・番地の位置（ほぼ正確）"
+    if prim["method"] == "OSM地名照合":  # 集落（place）に同定した場合
+        area = prim["ref"].split(" ", 1)[1].split("（")[0] + "集落"
+    else:
+        area = prim["ref"].split("→")[-1].strip().split("（")[0].replace("埼玉県", "")
+    if rank == "C":
+        return f"{area}のどこか（正確な場所は未確認）"
+    if rank == "D":
+        return f"{area}内のどこか（正確な場所は未確認）"
+    return "場所を特定できていません"
 
 
 def load_lab(key):
@@ -104,6 +145,10 @@ def main():
     ev = read_csv(RAW / "coordinate_evidence_20261221.csv")
     elev = {r["moe_row"]: r for r in read_csv(RAW / "gsi_elevation_20261221.csv")}
     wdist = {r["moe_row"]: r for r in read_csv(RAW / "osm_waterway_distance_20261221.csv")}
+    pois = read_csv(RAW / "osm_poi_20261222.csv")
+    stations = [p for p in pois if p["kind"] == "station"]
+    fudasho = [p for p in pois if p["kind"] == "fudasho"]
+    import re
     buffer_poly = load_lab("buffer")
     ws_poly = load_lab("watershed")
 
@@ -160,6 +205,14 @@ def main():
             "nearest_waterway_osm": w["nearest_waterway_osm"] if (verified and w) else "",
             "nearest_river_m": float(w["nearest_river_m"]) if (verified and w) else None,
             "nearest_river": w["nearest_river_name"] if (verified and w) else "",
+            "visit_category": visit_category(row),
+            "access_text": ACCESS.get(row["アクセス"], ("不明", "不明"))[0],
+            "access_definition": ACCESS.get(row["アクセス"], ("不明", "不明"))[1],
+            "themes": " ".join(t for t, pat in THEMES if re.search(pat, row["概要等"])),
+            "place_text": place_text(rank, prim),
+            "nearest_station": "",
+            "nearest_station_m": None,
+            "nearby_fudasho": "",
             "analysis_note": "" if verified else ("座標不明のため分析から除外" if rank == "X" else "推定座標のため標高・距離分析から除外"),
             "source": SOURCE_NAME,
             "source_url": SOURCE_URL,
@@ -167,6 +220,12 @@ def main():
         }
         if verified and (e is None or w is None):
             raise SystemExit(f"検証済み地点 row{key} の標高/距離データがありません")
+        if verified:
+            st = min(stations, key=lambda p: haversine_m(lon, lat, float(p["lon"]), float(p["lat"])))
+            rec["nearest_station"] = st["name"]
+            rec["nearest_station_m"] = round(haversine_m(lon, lat, float(st["lon"]), float(st["lat"])), -1)
+            near = [p["name"] for p in fudasho if haversine_m(lon, lat, float(p["lon"]), float(p["lat"])) <= 300]
+            rec["nearby_fudasho"] = " / ".join(near)
         records.append(rec)
 
     # 同一座標の重複検出
@@ -197,6 +256,7 @@ def main():
           "name": STEM,
           "metadata": {"version": VERSION, "license": "CC BY 4.0（出典表示: 環境省ホームページ（PDL1.0）を加工して作成、座標は国土地理院住所検索API・© OpenStreetMap contributors を参照）",
                        "generated_by": "scripts/build_dataset.py"},
+          "pois": [{"kind": p["kind"], "name": p["name"], "lon": float(p["lon"]), "lat": float(p["lat"]), "osm_ref": p["osm_ref"]} for p in pois],
           "features": feats}
     (OUT / f"{STEM}.geojson").write_text(json.dumps(gj, ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -233,10 +293,12 @@ def main():
             "outside": stats([r["elevation_m"] for r in ver if r["in_watershed"] == "外"])},
         "nearest_waterway_verified": stats([r["nearest_waterway_m"] for r in ver]),
         "nearest_river_verified": stats([r["nearest_river_m"] for r in ver]),
+        "visit_category_in_buffer": {c: sum(1 for r in study if r["visit_category"] == c) for c in ("行ける", "見るだけ", "立入できない", "枯渇", "不明")},
+        "theme_counts_in_buffer": {t: sum(1 for r in study if t in r["themes"].split()) for t, _ in THEMES},
         "duplicate_coordinate_groups": [g for g in groups.values() if len(g) > 1],
         "points": [{k: r[k] for k in ("feature_id", "name", "accuracy_rank", "verified", "in_watershed",
                                        "elevation_m", "nearest_waterway_m", "nearest_waterway",
-                                       "nearest_river_m", "nearest_river")} for r in study],
+                                       "nearest_river_m", "nearest_river", "visit_category", "nearest_station", "nearest_station_m")} for r in study],
     }
     (OUT / "analysis_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
 

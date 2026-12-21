@@ -1,11 +1,11 @@
-/* 横瀬 湧水マップ v0.1.0 — MapLibre GL JS + Turf.js + OpenFreeMap + Mapterhorn */
+/* 横瀬 湧水マップ v0.2.0 — MapLibre GL JS + Turf.js + OpenFreeMap + Mapterhorn
+ * 見る人の目的（行ける湧き水を探す／寺社めぐり／由来を知る／地形とのつながり）を中心にした構成 */
 (() => {
   "use strict";
 
-  const VERSION = "v0.1.0";
-  const DATA_URL = "data/yokoze_springs_v0.1.0_MK.geojson";
+  const VERSION = "v0.2.0";
+  const DATA_URL = "data/yokoze_springs_v0.2.0_MK.geojson";
   const SUMMARY_URL = "data/analysis_summary.json";
-  // 研究室リポジトリの固定コミットから直接読み込む（本リポジトリでは再配布しない）
   const LAB = "https://raw.githubusercontent.com/furuhashilab/YOKOZEatlas2026/fa41c7803ca8c72c7f7dbe2ea220b131d0ceada3/data";
   const LAB_URLS = {
     town: `${LAB}/ysdi/Boudary/YokozeTownBoundary_OSM.geojson`,
@@ -14,20 +14,32 @@
   };
   const BASE_STYLE = "https://tiles.openfreemap.org/styles/liberty";
   const MAPTERHORN_PLANET = "https://download.mapterhorn.com/planet.pmtiles";
-  const MAPTERHORN_REGION = "https://download.mapterhorn.com/6-56-25.pmtiles"; // 横瀬町を含むz6タイル
+  const MAPTERHORN_REGION = "https://download.mapterhorn.com/6-56-25.pmtiles"; // 横瀬町を含むz6タイル（z13〜16）
   const DEM_MAXZOOM = 14;
-  const HOME = { center: [139.125, 35.967], zoom: 11.3 };
+  const HOME = { center: [139.105, 35.968], zoom: 11.4 };
+  // 場所が未確認の湧き水に描く「目安の範囲」の半径（km）。大字・集落代表点=1km、町代表点=2.5km
+  const UNCERTAIN_RADIUS_KM = { C: 1.0, D: 2.5 };
 
-  const RANK_TEXT = {
-    A: "A：検証済み（独立2資料が50m以内で一致）",
-    B: "B：検証済み（施設・番地に同定）",
-    C: "C：推定（大字・集落の代表点）",
-    D: "D：推定（市町村の代表点）",
+  const CAT = {
+    "行ける": { key: "go", color: "#1c7fb0", label: "近くまで行ける" },
+    "見るだけ": { key: "see", color: "#2a9d8f", label: "見るだけ" },
+    "立入できない": { key: "no", color: "#7d8a8f", label: "立入できない" },
+    "枯渇": { key: "dry", color: "#a0703c", label: "枯渇" },
+    "不明": { key: "no", color: "#7d8a8f", label: "アクセス不明" },
   };
+  const hasTheme = (p, t) => String(p.themes || "").split(" ").includes(t);
+  const PURPOSES = [
+    { id: "all", label: "すべて", f: () => true },
+    { id: "go", label: "近くまで行ける", f: (p) => p.visit_category === "行ける" },
+    { id: "temple", label: "寺社めぐり", f: (p) => hasTheme(p, "寺社の湧水") },
+    { id: "buko", label: "武甲山の水", f: (p) => hasTheme(p, "武甲山の水") },
+    { id: "history", label: "歴史・伝承", f: (p) => hasTheme(p, "歴史・伝承") },
+    { id: "sure", label: "場所がはっきり", f: (p) => p.verified },
+  ];
 
   const state = {
-    features: [], byId: new Map(), summary: null, lab: {},
-    ranks: new Set(["A", "B", "C", "D"]), showOutside: false, query: "",
+    features: [], byId: new Map(), pois: [], summary: null, lab: {},
+    purpose: "all", query: "", sort: "rec", showOutside: false,
     selected: null, touring: false, tourTimer: null, tourIndex: 0,
   };
 
@@ -35,30 +47,24 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const status = (t) => { $("#status").textContent = t || ""; };
   const inBuffer = (p) => String(p.in_buffer).startsWith("内");
+  const cat = (p) => CAT[p.visit_category] || CAT["不明"];
+  const firstSentence = (t) => (String(t).match(/^.*?。/) || [t])[0];
+  const km = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`);
+  const areaName = (p) => p.address.replace(/^秩父郡/, "").replace(/(地内|番地.*|\d.*)$/, "").replace(/（.*）/, "").trim();
 
-  /* ---------- Mapterhorn DEM: z≤12 はグローバル、z13以上は地域アーカイブ ---------- */
+  /* ---------- Mapterhorn DEM：z≤12 は全球、z13以上は地域アーカイブ ---------- */
   const planet = new pmtiles.PMTiles(MAPTERHORN_PLANET);
   const region = new pmtiles.PMTiles(MAPTERHORN_REGION);
   const inRegion = (z, x, y) => (x >> (z - 6)) === 56 && (y >> (z - 6)) === 25;
   maplibregl.addProtocol("mapterhorn", async (params, abort) => {
-    const m = params.url.match(/mapterhorn:\/\/(\d+)\/(\d+)\/(\d+)/);
-    const [z, x, y] = m.slice(1).map(Number);
-    const useRegion = z >= 13 && inRegion(z, x, y);
-    let r = await (useRegion ? region : planet).getZxy(z, x, y, abort.signal).catch(() => null);
-    if (!r && useRegion) r = null; // 地域タイル欠落時は空タイル（maxzoomで制御）
+    const [z, x, y] = params.url.match(/mapterhorn:\/\/(\d+)\/(\d+)\/(\d+)/).slice(1).map(Number);
+    const src = z >= 13 && inRegion(z, x, y) ? region : planet;
+    const r = await src.getZxy(z, x, y, abort.signal).catch(() => null);
     if (!r) throw new Error(`DEM tile missing ${z}/${x}/${y}`);
     return { data: new Uint8Array(r.data), cacheControl: r.cacheControl, expires: r.expires };
   });
 
-  const map = new maplibregl.Map({
-    container: "map",
-    style: BASE_STYLE,
-    center: HOME.center,
-    zoom: HOME.zoom,
-    maxPitch: 75,
-    hash: false,
-    attributionControl: false,
-  });
+  const map = new maplibregl.Map({ container: "map", style: BASE_STYLE, center: HOME.center, zoom: HOME.zoom, maxPitch: 75, attributionControl: false });
   map.addControl(new maplibregl.AttributionControl({
     compact: true,
     customAttribution: [
@@ -69,337 +75,414 @@
       '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a>',
     ],
   }), "bottom-right");
-  // 小さい画面では出典表示を折りたたんで開始（ⓘで展開）
-  map.once("load", () => {
+  const collapseAttrib = () => {
     if (window.innerWidth < 760) document.querySelectorAll(".maplibregl-ctrl-attrib").forEach((el) => el.classList.remove("maplibregl-compact-show"));
-  });
+  };
+  map.once("load", collapseAttrib);
+  map.on("resize", collapseAttrib);
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
   map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
 
-  /* ---------- データ読み込み ---------- */
+  /* ---------- データ ---------- */
   const fetchJSON = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); });
-
   const dataReady = Promise.all([fetchJSON(DATA_URL), fetchJSON(SUMMARY_URL)]).then(([gj, sum]) => {
     state.features = gj.features;
+    state.pois = gj.pois || [];
     gj.features.forEach((f) => state.byId.set(f.properties.feature_id, f));
     state.summary = sum;
   });
   const labReady = Promise.allSettled(Object.entries(LAB_URLS).map(([k, u]) => fetchJSON(u).then((g) => { state.lab[k] = g; })));
 
-  function firstSymbolLayer() {
-    return map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+  // 水滴アイコン（場所未確認は半透明＋「?」）
+  function dropImage(color, uncertain) {
+    const s = 2, w = 32 * s, h = 40 * s;
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    g.scale(s, s);
+    const p = new Path2D("M16 2C16 2 4 17.5 4 25.5a12 12 0 0 0 24 0C28 17.5 16 2 16 2Z");
+    if (uncertain) {
+      g.fillStyle = "rgba(255,255,255,.92)"; g.fill(p);
+      g.setLineDash([3, 2]); g.lineWidth = 2.5; g.strokeStyle = color; g.stroke(p); g.setLineDash([]);
+      g.fillStyle = color; g.font = "bold 14px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("?", 16, 26);
+    } else {
+      g.fillStyle = color; g.fill(p);
+      g.lineWidth = 2.5; g.strokeStyle = "#ffffff"; g.stroke(p);
+      g.beginPath(); g.ellipse(12, 24, 2.6, 4.2, -0.4, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,.75)"; g.fill();
+    }
+    return { width: w, height: h, data: g.getImageData(0, 0, w, h).data };
   }
 
   map.on("load", async () => {
-    status("データを読み込み中…");
-    const beforeLabels = firstSymbolLayer();
-
-    // 標高（色別標高図）・陰影
-    map.addSource("relief", {
-      type: "raster", tileSize: 256, maxzoom: 15,
-      tiles: ["https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png"],
-      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル（色別標高図）</a>',
+    status("湧き水を読み込み中…");
+    const before = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+    Object.values(CAT).forEach((c) => {
+      if (!map.hasImage(`drop-${c.key}`)) map.addImage(`drop-${c.key}`, dropImage(c.color, false), { pixelRatio: 2 });
+      if (!map.hasImage(`drop-${c.key}-u`)) map.addImage(`drop-${c.key}-u`, dropImage(c.color, true), { pixelRatio: 2 });
     });
-    map.addLayer({ id: "relief", type: "raster", source: "relief", paint: { "raster-opacity": 0.55 }, layout: { visibility: "none" } }, beforeLabels);
-    map.addSource("dem", { type: "raster-dem", tiles: ["mapterhorn://{z}/{x}/{y}"], encoding: "terrarium", tileSize: 512, maxzoom: DEM_MAXZOOM, attribution: '<a href="https://mapterhorn.com/" target="_blank">Mapterhorn</a>' });
-    map.addLayer({ id: "hillshade", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#2d4a45", "hillshade-highlight-color": "#ffffff" } }, beforeLabels);
 
-    // 河川・水路（OpenFreeMap の OSM waterway を強調）
+    map.addSource("relief", { type: "raster", tileSize: 256, maxzoom: 15, tiles: ["https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png"], attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル（色別標高図）</a>' });
+    map.addLayer({ id: "relief", type: "raster", source: "relief", paint: { "raster-opacity": 0.5 }, layout: { visibility: "none" } }, before);
+    map.addSource("dem", { type: "raster-dem", tiles: ["mapterhorn://{z}/{x}/{y}"], encoding: "terrarium", tileSize: 512, maxzoom: DEM_MAXZOOM, attribution: '<a href="https://mapterhorn.com/" target="_blank">Mapterhorn</a>' });
+    map.addLayer({ id: "hillshade", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": 0.4, "hillshade-shadow-color": "#2d4a45", "hillshade-highlight-color": "#ffffff" } }, before);
+
     const omt = Object.entries(map.getStyle().sources).find(([, s]) => s.type === "vector")?.[0];
     if (omt) {
-      map.addLayer({ id: "rivers-stream", type: "line", source: omt, "source-layer": "waterway", filter: ["in", ["get", "class"], ["literal", ["stream", "ditch", "drain", "canal"]]], minzoom: 11, paint: { "line-color": "#3a9ad9", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.6, 16, 2.2] } }, beforeLabels);
-      map.addLayer({ id: "rivers-river", type: "line", source: omt, "source-layer": "waterway", filter: ["==", ["get", "class"], "river"], paint: { "line-color": "#1a6fb5", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.2, 16, 5] } }, beforeLabels);
+      map.addLayer({ id: "rivers-stream", type: "line", source: omt, "source-layer": "waterway", minzoom: 11, filter: ["in", ["get", "class"], ["literal", ["stream", "ditch", "drain", "canal"]]], paint: { "line-color": "#3a9ad9", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.7, 16, 2.4] } }, before);
+      map.addLayer({ id: "rivers-river", type: "line", source: omt, "source-layer": "waterway", filter: ["==", ["get", "class"], "river"], paint: { "line-color": "#1a6fb5", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.4, 16, 5.5] } }, before);
     }
 
     await labReady;
     if (state.lab.watershed) {
       map.addSource("watershed", { type: "geojson", data: state.lab.watershed });
-      map.addLayer({ id: "watershed-fill", type: "fill", source: "watershed", paint: { "fill-color": "#1f7fa3", "fill-opacity": 0.12 } }, beforeLabels);
-      map.addLayer({ id: "watershed-line", type: "line", source: "watershed", paint: { "line-color": "#1f7fa3", "line-width": 2.2 } });
+      map.addLayer({ id: "watershed-fill", type: "fill", source: "watershed", paint: { "fill-color": "#2f7d55", "fill-opacity": 0.1 } }, before);
+      map.addLayer({ id: "watershed-line", type: "line", source: "watershed", paint: { "line-color": "#2f7d55", "line-width": 2.2, "line-opacity": 0.85 } });
     }
     if (state.lab.buffer) {
       map.addSource("buffer", { type: "geojson", data: state.lab.buffer });
-      map.addLayer({ id: "buffer-line", type: "line", source: "buffer", paint: { "line-color": "#2f7d55", "line-width": 2, "line-dasharray": [3, 2] } });
+      map.addLayer({ id: "buffer-line", type: "line", source: "buffer", layout: { visibility: "none" }, paint: { "line-color": "#6b8a7a", "line-width": 1.6, "line-dasharray": [3, 2] } });
     }
     if (state.lab.town) {
       const town = { type: "FeatureCollection", features: state.lab.town.features.filter((f) => /Polygon/.test(f.geometry.type)) };
       map.addSource("town", { type: "geojson", data: town });
-      map.addLayer({ id: "town-line", type: "line", source: "town", paint: { "line-color": "#34444a", "line-width": 2.4, "line-opacity": 0.85 } });
+      map.addLayer({ id: "town-line", type: "line", source: "town", paint: { "line-color": "#34444a", "line-width": 2, "line-opacity": 0.6 } });
     }
     const missing = Object.keys(LAB_URLS).filter((k) => !state.lab[k]);
 
     await dataReady;
-    map.addSource("springs", { type: "geojson", data: { type: "FeatureCollection", features: state.features }, promoteId: "feature_id" });
-    map.addLayer({
-      id: "springs-est", type: "circle", source: "springs", filter: ["==", ["get", "verified"], false],
-      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 5, 15, 9], "circle-color": "#ffffff", "circle-stroke-color": ["match", ["get", "accuracy_rank"], "D", "#8a4b00", "#b25b00"], "circle-stroke-width": 2.5, "circle-opacity": 0.9 },
-    });
-    map.addLayer({
-      id: "springs-ver", type: "circle", source: "springs", filter: ["==", ["get", "verified"], true],
-      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 6, 15, 11], "circle-color": ["match", ["get", "accuracy_rank"], "A", "#0f5c6e", "#1f7fa3"], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 },
-    });
-    map.addLayer({
-      id: "springs-sel", type: "circle", source: "springs", filter: ["==", ["get", "feature_id"], ""],
-      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 11, 15, 17], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#f0b429", "circle-stroke-width": 3.5 },
-    });
-    map.addLayer({
-      id: "springs-label", type: "symbol", source: "springs", minzoom: 12.5,
-      layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-offset": [0, 1.3], "text-anchor": "top", "text-optional": true },
-      paint: { "text-color": "#0f3f4c", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
-    });
+    // 駅
+    map.addSource("stations", { type: "geojson", data: { type: "FeatureCollection", features: state.pois.filter((p) => p.kind === "station").map((p) => ({ type: "Feature", properties: { name: p.name }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) } });
+    map.addLayer({ id: "stations-pt", type: "circle", source: "stations", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#333", "circle-stroke-width": 2.5 } });
+    map.addLayer({ id: "stations-lbl", type: "symbol", source: "stations", minzoom: 11, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11.5, "text-offset": [0, 1.1], "text-anchor": "top" }, paint: { "text-color": "#333", "text-halo-color": "#fff", "text-halo-width": 1.5 } });
 
-    ["springs-ver", "springs-est"].forEach((id) => {
-      map.on("click", id, (e) => selectFeature(e.features[0].properties.feature_id, { fly: false, manual: true }));
+    // 場所が未確認の湧き水：目安の範囲（代表点を中心にした円）
+    const rings = state.features.filter((f) => !f.properties.verified).map((f) =>
+      turf.circle(f.geometry.coordinates, UNCERTAIN_RADIUS_KM[f.properties.accuracy_rank] || 1, { steps: 72, units: "kilometers", properties: { feature_id: f.properties.feature_id } }));
+    map.addSource("uncertain", { type: "geojson", data: turf.featureCollection(rings) });
+    map.addLayer({ id: "unc-fill", type: "fill", source: "uncertain", filter: ["==", ["get", "feature_id"], ""], paint: { "fill-color": "#f0aa5a", "fill-opacity": 0.12 } });
+    map.addLayer({ id: "unc-line", type: "line", source: "uncertain", filter: ["==", ["get", "feature_id"], ""], paint: { "line-color": "#c27a2c", "line-width": 1.5, "line-dasharray": [2, 2], "line-opacity": 0.8 } });
+
+    // 湧き水
+    const fc = { type: "FeatureCollection", features: state.features.map((f) => ({ ...f, properties: { ...f.properties, icon: `drop-${cat(f.properties).key}${f.properties.verified ? "" : "-u"}`, label: f.properties.verified ? f.properties.name : `${f.properties.name}（場所未確認）` } })) };
+    map.addSource("springs", { type: "geojson", data: fc });
+    map.addLayer({ id: "springs-sel", type: "circle", source: "springs", filter: ["==", ["get", "feature_id"], ""], paint: { "circle-radius": 22, "circle-color": "rgba(240,180,41,.25)", "circle-stroke-color": "#f0b429", "circle-stroke-width": 3, "circle-translate": [0, -12] } });
+    map.addLayer({
+      id: "springs", type: "symbol", source: "springs",
+      layout: {
+        "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.75, 14, 1.1], "icon-anchor": "bottom", "icon-allow-overlap": true,
+        "text-field": ["step", ["zoom"], "", 11.6, ["get", "label"]], "text-font": ["Noto Sans Regular"], "text-size": 12.5, "text-anchor": "top", "text-offset": [0, 0.3], "text-optional": true,
+        "symbol-sort-key": ["case", ["get", "verified"], 0, 1],
+      },
+      paint: { "text-color": ["case", ["get", "verified"], "#0e4f63", "#8a4b00"], "text-halo-color": "#ffffff", "text-halo-width": 1.8 },
+    });
+    map.on("click", "springs", (e) => selectFeature(e.features[0].properties.feature_id, { manual: true }));
+    ["springs"].forEach((id) => {
       map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
     });
 
+    renderChips();
     applyFilters();
-    renderAnalysis();
+    renderTerrainStory();
     status(missing.length ? `研究室データの読み込みに失敗: ${missing.join(", ")}` : "");
     restoreFromHash();
   });
+  map.on("error", (e) => console.warn("map error", e?.error?.message || e));
 
-  map.on("error", (e) => { console.warn("map error", e?.error?.message || e); });
+  /* ---------- さがす：絞り込み・カード ---------- */
+  function scoped() { return state.features.filter((f) => state.showOutside || inBuffer(f.properties)); }
 
-  /* ---------- 一覧・絞り込み ---------- */
+  function renderChips() {
+    const base = scoped();
+    $("#purposeChips").innerHTML = PURPOSES.map((pp) => {
+      const n = base.filter((f) => pp.f(f.properties)).length;
+      return `<button type="button" role="radio" aria-checked="${pp.id === state.purpose}" data-id="${pp.id}">${esc(pp.label)}<span class="n">${n}</span></button>`;
+    }).join("");
+    $("#purposeChips").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      state.purpose = b.dataset.id; renderChips(); applyFilters();
+    }));
+    const go = base.filter((f) => f.properties.visit_category === "行ける").length;
+    $("#lead").innerHTML = `横瀬町とその周りの湧き水 <b>${base.length}</b> か所。そのうち <b>${go}</b> か所は近くまで行けます。`;
+  }
+
   function visibleFeatures() {
+    const pp = PURPOSES.find((x) => x.id === state.purpose) || PURPOSES[0];
     const q = state.query.trim().toLowerCase();
-    return state.features.filter((f) => {
+    const list = scoped().filter((f) => {
       const p = f.properties;
-      if (!state.ranks.has(p.accuracy_rank)) return false;
-      if (!state.showOutside && !inBuffer(p)) return false;
-      if (q && !`${p.name} ${p.kana} ${p.address} ${p.municipality}`.toLowerCase().includes(q)) return false;
+      if (!pp.f(p)) return false;
+      if (q && !`${p.name} ${p.kana} ${p.address} ${p.description}`.toLowerCase().includes(q)) return false;
       return true;
-    }).sort((a, b) => (a.properties.verified === b.properties.verified ? a.properties.moe_row - b.properties.moe_row : a.properties.verified ? -1 : 1));
+    });
+    const catOrder = { "行ける": 0, "見るだけ": 1, "立入できない": 2, "枯渇": 3, "不明": 4 };
+    const big = 1e9;
+    const sorters = {
+      rec: (a, b) => (b.verified - a.verified) || (catOrder[a.visit_category] - catOrder[b.visit_category]) || (a.moe_row - b.moe_row),
+      station: (a, b) => (a.nearest_station_m ?? big) - (b.nearest_station_m ?? big) || (a.moe_row - b.moe_row),
+      elev: (a, b) => (b.elevation_m ?? -big) - (a.elevation_m ?? -big) || (a.moe_row - b.moe_row),
+    };
+    return list.sort((x, y) => sorters[state.sort](x.properties, y.properties));
+  }
+
+  function badgesHTML(p, full) {
+    const c = cat(p);
+    const b = [`<span class="badge ${c.key}">${esc(c.label)}</span>`];
+    if (!p.verified) b.push(`<span class="badge unk">場所は未確認</span>`);
+    if (p.nearest_station) b.push(`<span class="badge">${esc(p.nearest_station)}から${km(p.nearest_station_m)}</span>`);
+    if (p.nearby_fudasho) b.push(`<span class="badge fuda">札所のそば</span>`);
+    if (full) String(p.themes || "").split(" ").filter(Boolean).forEach((t) => b.push(`<span class="badge">${esc(t)}</span>`));
+    return b.join("");
+  }
+
+  function markerHTML(p) {
+    return p.verified ? `<span class="drop d-${cat(p).key}" aria-hidden="true"></span>` : `<span class="ring" aria-hidden="true"></span>`;
   }
 
   function applyFilters() {
     const vis = visibleFeatures();
     const ids = vis.map((f) => f.properties.feature_id);
     const flt = ["in", ["get", "feature_id"], ["literal", ids]];
-    if (map.getLayer("springs-ver")) {
-      map.setFilter("springs-ver", ["all", ["==", ["get", "verified"], true], flt]);
-      map.setFilter("springs-est", ["all", ["==", ["get", "verified"], false], flt]);
-      map.setFilter("springs-label", flt);
-    }
-    const total = state.features.filter((f) => state.showOutside || inBuffer(f.properties)).length;
-    $("#count").textContent = `${vis.length} / ${total} 件を表示` + (state.showOutside ? "（範囲外候補を含む）" : "（対象範囲内）");
-    const ul = $("#pointList");
-    ul.innerHTML = "";
-    vis.forEach((f) => {
+    if (map.getLayer("springs")) map.setFilter("springs", flt);
+    $("#count").textContent = `${vis.length} か所を表示` + (state.sort === "station" ? "（場所がはっきりしている湧き水を駅に近い順に）" : "");
+    $("#cards").innerHTML = vis.map((f) => {
       const p = f.properties;
-      const li = document.createElement("li");
-      const extra = p.verified ? `標高 ${p.elevation_m} m・最寄り水路 ${Math.round(p.nearest_waterway_m)} m` : "推定座標（分析対象外）";
-      li.innerHTML = `<button type="button" data-id="${esc(p.feature_id)}"><span class="chip chip-${esc(p.accuracy_rank)}" title="${esc(RANK_TEXT[p.accuracy_rank])}">${esc(p.accuracy_rank)}</span><span class="pname">${esc(p.name)}</span><span class="psub">${esc(p.municipality)}・${esc(extra)}</span></button>`;
-      li.firstChild.addEventListener("click", () => selectFeature(p.feature_id, { fly: true, manual: true }));
-      ul.appendChild(li);
-    });
-    markCurrent();
+      return `<li><button type="button" class="card" data-id="${esc(p.feature_id)}">${markerHTML(p)}<span><span class="cname">${esc(p.name)}</span><span class="carea">${esc(areaName(p))}</span></span><span class="cline">${esc(firstSentence(p.description))}</span><span class="badges">${badgesHTML(p, false)}</span></button></li>`;
+    }).join("");
+    $("#cards").querySelectorAll(".card").forEach((b) => b.addEventListener("click", () => selectFeature(b.dataset.id, { manual: true })));
     return vis;
   }
 
-  function markCurrent() {
-    document.querySelectorAll(".point-list button").forEach((b) => b.setAttribute("aria-current", b.dataset.id === state.selected ? "true" : "false"));
+  /* ---------- 詳細 ---------- */
+  function terrainSentence(p) {
+    if (!p.verified) return "";
+    const ws = p.in_watershed === "内" ? "横瀬川の流域の中" : "横瀬川の流域の外（荒川・浦山川側）";
+    const wName = String(p.nearest_waterway || "");
+    const near = p.nearest_waterway_m != null ? `いちばん近い川・沢は${wName.startsWith("名称なし") ? "名前のない沢" : wName}で約${km(p.nearest_waterway_m)}` : "";
+    const river = p.nearest_river && p.nearest_river !== wName ? `、${p.nearest_river}まで約${km(p.nearest_river_m)}` : "";
+    return `標高 <b>${Math.round(p.elevation_m)}m</b>。${esc(ws)}にあります。${esc(near + river)}。`;
   }
 
-  /* ---------- 選択・ポップアップ ---------- */
-  let popup = null;
-  function popupHTML(p) {
-    const fmt = (v, u) => (v === null || v === undefined || v === "" ? "—" : `${v}${u || ""}`);
-    const analysis = p.verified
-      ? `<dt>標高</dt><dd>${fmt(p.elevation_m, " m")}（${esc(p.elevation_source)}）</dd>
-         <dt>最寄り水路</dt><dd>${fmt(p.nearest_waterway_m, " m")}（${esc(p.nearest_waterway)}）</dd>
-         <dt>最寄り河川</dt><dd>${fmt(p.nearest_river_m, " m")}（${esc(p.nearest_river)}）</dd>`
-      : "";
-    const warn = p.verified
-      ? (/導水/.test(p.coord_note) ? `<div class="warnbox">位置は導水先（利用地点）です。湧出点そのものとは異なります。</div>` : "")
-      : `<div class="warnbox">推定座標です（${esc(p.accuracy_label)}、誤差目安 ${esc(p.est_error)}）。実際の湧水位置とは離れている可能性があるため、標高・距離の分析から除外しています。${p.same_coord_ids ? "<br>同一座標の登録：" + esc(p.same_coord_ids.split(" ").map((id) => state.byId.get(id)?.properties.name || id).join("、")) : ""}</div>`;
-    return `<div class="pop"><h4>${esc(p.name)}</h4><div class="kana">${esc(p.kana)}</div>
-      <dl>
-        <dt>所在地</dt><dd>${esc(p.address)}</dd>
-        <dt>説明</dt><dd>${esc(p.description)}</dd>
-        ${p.conservation ? `<dt>保全活動</dt><dd>${esc(p.conservation)}</dd>` : ""}
-        <dt>座標精度</dt><dd><span class="chip chip-${esc(p.accuracy_rank)}">${esc(p.accuracy_rank)}</span> ${esc(p.accuracy_label)}</dd>
-        <dt>座標の根拠</dt><dd>${esc(p.coord_method)}：${esc(p.coord_ref)}${p.coord_note ? "<br>" + esc(p.coord_note) : ""}${p.alt_coord_refs ? `<br>別資料：${esc(p.alt_coord_refs)}（差 ${fmt(p.alt_coord_distance_m, " m")}）` : ""}</dd>
-        <dt>流域</dt><dd>${esc(p.in_watershed)}</dd>
-        ${analysis}
-        <dt>出典</dt><dd><a href="${esc(p.source_url)}" target="_blank" rel="noopener">${esc(p.source)}</a>（${esc(p.source_retrieved)}取得）を加工</dd>
-      </dl>${warn}</div>`;
+  function linksHTML(p) {
+    const [lon, lat] = state.byId.get(p.feature_id).geometry.coordinates;
+    if (p.verified) {
+      return `<div class="actions">
+        <a href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=walking" target="_blank" rel="noopener">Googleマップで行き方</a>
+        <a class="sub" href="https://maps.gsi.go.jp/#17/${lat}/${lon}/" target="_blank" rel="noopener">地理院地図で見る</a></div>`;
+    }
+    return `<div class="actions"><a class="sub" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + " " + areaName(p))}" target="_blank" rel="noopener">名前で地図検索</a></div>`;
   }
 
-  function selectFeature(id, { fly = true, manual = false } = {}) {
+  function renderDetail(p) {
+    const vis = visibleFeatures();
+    const i = vis.findIndex((f) => f.properties.feature_id === p.feature_id);
+    const prev = i > 0 ? vis[i - 1].properties : null;
+    const next = i >= 0 && i < vis.length - 1 ? vis[i + 1].properties : null;
+    const howto = [
+      `<dt>行けるか</dt><dd>${esc(p.access_text)}<br><span class="note">環境省の区分：${esc(p.access)} ${esc(p.access_definition)}</span></dd>`,
+      `<dt>場所</dt><dd>${esc(p.address)}<br><span class="note">${esc(p.place_text)}</span></dd>`,
+      p.nearest_station ? `<dt>最寄り駅</dt><dd>${esc(p.nearest_station)}から直線で約${km(p.nearest_station_m)}</dd>` : "",
+      p.nearby_fudasho ? `<dt>札所</dt><dd>${esc(p.nearby_fudasho)}（300m以内）</dd>` : "",
+      p.conservation ? `<dt>保全・管理</dt><dd>${esc(p.conservation)}</dd>` : "",
+    ].join("");
+    let note = "";
+    if (!p.verified) {
+      note = `<div class="warn">環境省の資料には「${esc(areaName(p))}」までしか書かれておらず、正確な場所は分かっていません。地図の「?」と点線の円は、地区の代表点と、その周りの目安の範囲です。行く場合は現地の案内や地元の方に確かめてください。</div>`;
+    } else if (/導水/.test(p.coord_note)) {
+      note = `<p class="note">地図の位置は水が引かれている寺社の場所です。湧き出しているところは${/裏山/.test(p.description) ? "裏山" : "奥の沢"}にあります。</p>`;
+    }
+    $("#detailView").innerHTML = `
+      <button type="button" class="back" id="backBtn">← 一覧にもどる</button>
+      <div class="d-head">${markerHTML(p)}<div><h2>${esc(p.name)}</h2><div class="d-kana">${esc(p.kana)}・${esc(p.municipality)}</div></div></div>
+      <div class="d-badges">${badgesHTML(p, true)}</div>
+      <p class="d-story">${esc(p.description)}</p>
+      ${note}
+      <div class="d-sec"><h3>行き方</h3><dl class="facts">${howto}</dl>${linksHTML(p)}</div>
+      ${p.verified ? `<div class="d-sec"><h3>地形のメモ</h3><p class="terrain-line">${terrainSentence(p)}</p></div>` : ""}
+      <details class="src"><summary>位置の根拠と出典</summary>
+        <p>精度ランク ${esc(p.accuracy_rank)}：${esc(p.accuracy_label)}（誤差の目安 ${esc(p.est_error)}）<br>
+        位置：${esc(p.coord_method)}（${esc(p.coord_ref)}）${p.coord_note ? "<br>" + esc(p.coord_note) : ""}
+        ${p.alt_coord_refs ? `<br>別資料：${esc(p.alt_coord_refs)}（差 約${Math.round(p.alt_coord_distance_m)}m）` : ""}
+        ${p.same_coord_ids ? `<br>同じ代表点に登録：${esc(p.same_coord_ids.split(" ").map((id) => state.byId.get(id)?.properties.name || id).join("、"))}` : ""}
+        <br>出典：<a href="${esc(p.source_url)}" target="_blank" rel="noopener">${esc(p.source)}</a>（${esc(p.source_retrieved)}取得）を加工</p>
+      </details>
+      <div class="pager">
+        <button type="button" id="prevBtn" ${prev ? "" : "disabled"}>${prev ? "← " + esc(prev.name) : "　"}</button>
+        <button type="button" id="nextBtn" ${next ? "" : "disabled"}>${next ? esc(next.name) + " →" : "　"}</button>
+      </div>`;
+    $("#backBtn").addEventListener("click", () => { stopTour(); clearSelection(); history.replaceState(null, "", location.pathname + location.search); });
+    if (prev) $("#prevBtn").addEventListener("click", () => selectFeature(prev.feature_id, { manual: true }));
+    if (next) $("#nextBtn").addEventListener("click", () => selectFeature(next.feature_id, { manual: true }));
+  }
+
+  let label = null;
+  function selectFeature(id, { manual = false } = {}) {
     const f = state.byId.get(id);
     if (!f) return;
-    state.selected = id;
+    const p = f.properties;
     if (manual && state.touring) stopTour();
-    map.setFilter("springs-sel", ["==", ["get", "feature_id"], id]);
-    if (popup) popup.remove();
-    popup = new maplibregl.Popup({ offset: 12, maxWidth: "330px", focusAfterOpen: false })
-      .setLngLat(f.geometry.coordinates).setHTML(popupHTML(f.properties)).addTo(map);
-    popup.on("close", () => { if (state.selected === id) { state.selected = null; map.setFilter("springs-sel", ["==", ["get", "feature_id"], ""]); markCurrent(); } });
-    if (fly) map.flyTo({ center: f.geometry.coordinates, zoom: Math.max(map.getZoom(), 14), speed: 0.9, essential: true });
+    if (!inBuffer(p) && !state.showOutside) { state.showOutside = true; $("#showOutside").checked = true; renderChips(); applyFilters(); }
+    state.selected = id;
+    showTab("t-find");
+    $("#listView").hidden = true;
+    $("#detailView").hidden = false;
+    renderDetail(p);
+    $("#tab-find").scrollTop = 0;
+    $("#panel").classList.remove("collapsed");
+    if (map.getLayer("springs-sel")) {
+      map.setFilter("springs-sel", ["==", ["get", "feature_id"], id]);
+      ["unc-fill", "unc-line"].forEach((l) => map.setFilter(l, ["==", ["get", "feature_id"], p.verified ? "" : id]));
+      map.setLayoutProperty("springs", "text-field", labelExpr(id));
+    }
+    if (label) label.remove();
+    label = new maplibregl.Popup({ offset: [0, -30], closeButton: false, closeOnClick: false, focusAfterOpen: false })
+      .setLngLat(f.geometry.coordinates).setText(p.verified ? p.name : `${p.name}（このあたり）`).addTo(map);
+    const z = p.verified ? 14.6 : 12.6;
+    map.flyTo({ center: f.geometry.coordinates, zoom: z, speed: 0.9, essential: true });
     if (manual) history.replaceState(null, "", `#${id}`);
-    markCurrent();
   }
 
+  // 選んだ湧き水は地図上の名前ラベル（ポップアップ）と重ならないよう、記号側の文字を消す
+  const labelExpr = (id) => ["case", ["==", ["get", "feature_id"], id || ""], "", ["step", ["zoom"], "", 11.6, ["get", "label"]]];
+
   function clearSelection() {
-    if (popup) popup.remove();
     state.selected = null;
-    if (map.getLayer("springs-sel")) map.setFilter("springs-sel", ["==", ["get", "feature_id"], ""]);
-    markCurrent();
+    if (label) { label.remove(); label = null; }
+    if (map.getLayer("springs-sel")) {
+      ["springs-sel", "unc-fill", "unc-line"].forEach((l) => map.setFilter(l, ["==", ["get", "feature_id"], ""]));
+      map.setLayoutProperty("springs", "text-field", labelExpr(""));
+    }
+    $("#detailView").hidden = true;
+    $("#listView").hidden = false;
+    applyFilters();
   }
 
   function restoreFromHash() {
     const id = decodeURIComponent(location.hash.slice(1));
-    if (id && state.byId.has(id)) {
-      const p = state.byId.get(id).properties;
-      if (!inBuffer(p)) { state.showOutside = true; $("#showOutside").checked = true; applyFilters(); }
-      selectFeature(id, { fly: true, manual: false });
-    }
+    if (id && state.byId.has(id)) selectFeature(id, { manual: false });
   }
   window.addEventListener("hashchange", restoreFromHash);
 
-  /* ---------- 巡回モード（URLは書き換えない） ---------- */
+  /* ---------- めぐる（URLは書き換えない） ---------- */
   function startTour() {
     const list = visibleFeatures();
     if (!list.length) return;
     state.touring = true;
-    $("#tourBtn").setAttribute("aria-pressed", "true");
-    $("#tourBtn").textContent = "❚❚ 停止";
-    $("#tourBtn").setAttribute("aria-label", "地点巡回を一時停止");
+    const b = $("#tourBtn"); b.setAttribute("aria-pressed", "true"); b.textContent = "❚❚ 止める"; b.setAttribute("aria-label", "めぐるのを止める");
     history.replaceState(null, "", location.pathname + location.search);
     const step = () => {
-      const cur = visibleFeatures();
-      if (!cur.length) return stopTour();
-      const f = cur[state.tourIndex % cur.length];
+      if (!state.touring) return;
+      const f = list[state.tourIndex % list.length];
       state.tourIndex += 1;
-      selectFeature(f.properties.feature_id, { fly: true, manual: false });
-      state.tourTimer = setTimeout(step, 4500);
+      selectFeature(f.properties.feature_id, { manual: false });
+      $("#backBtn").insertAdjacentHTML("afterend", ' <button type="button" class="back" id="tourStop">❚❚ めぐるのを止める</button>');
+      $("#tourStop").addEventListener("click", stopTour);
+      state.tourTimer = setTimeout(step, 6000);
     };
     step();
   }
   function stopTour() {
     state.touring = false;
     clearTimeout(state.tourTimer);
-    $("#tourBtn").setAttribute("aria-pressed", "false");
-    $("#tourBtn").textContent = "▶ 巡回";
-    $("#tourBtn").setAttribute("aria-label", "地点巡回を再生");
+    const b = $("#tourBtn"); b.setAttribute("aria-pressed", "false"); b.textContent = "▶ めぐる"; b.setAttribute("aria-label", "湧き水を順にめぐる");
+    $("#tourStop")?.remove();
   }
 
-  /* ---------- 分析パネル ---------- */
-  function svgBars(items, { unit, max, color, width = 320 }) {
-    const rowH = 24, left = 118, right = 46, h = items.length * rowH + 22;
-    const sx = (v) => left + (v / max) * (width - left - right);
-    let s = `<svg class="chart" viewBox="0 0 ${width} ${h}" role="img" aria-label="${esc(items.map((i) => `${i.label} ${i.value}${unit}`).join("、"))}">`;
-    [0, max / 2, max].forEach((t) => { s += `<line x1="${sx(t)}" x2="${sx(t)}" y1="4" y2="${h - 18}" stroke="#e3ecee"/><text x="${sx(t)}" y="${h - 4}" text-anchor="middle">${Math.round(t)}</text>`; });
-    items.forEach((it, i) => {
-      const y = 6 + i * rowH;
-      s += `<text class="lbl" x="${left - 6}" y="${y + 13}" text-anchor="end">${esc(it.label.length > 9 ? it.label.slice(0, 9) + "…" : it.label)}</text>`;
-      s += `<rect x="${left}" y="${y + 2}" width="${Math.max(1, sx(it.value) - left)}" height="15" rx="3" fill="${it.color || color}"><title>${esc(it.label)}: ${it.value}${unit}</title></rect>`;
-      s += `<text x="${sx(it.value) + 4}" y="${y + 14}">${it.value}${unit}</text>`;
+  /* ---------- 地形で見る ---------- */
+  function scatterSVG(pts) {
+    // 横軸は対数（川のすぐ脇〜1.5km を見やすく）。左ほど川に近い
+    const W = 340, H = 260, L = 44, R = 14, T = 14, B = 42;
+    const x0 = 10, x1 = 5000;
+    const minY = Math.floor(Math.min(...pts.map((p) => p.elevation_m)) / 50) * 50 - 50;
+    const maxY = Math.ceil(Math.max(...pts.map((p) => p.elevation_m)) / 50) * 50 + 20;
+    const sx = (v) => L + (Math.log10(Math.max(v, x0)) - Math.log10(x0)) / (Math.log10(x1) - Math.log10(x0)) * (W - L - R);
+    const sy = (v) => T + (1 - (v - minY) / (maxY - minY)) * (H - T - B);
+    let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="場所がはっきりしている湧き水の、川からの距離と標高">`;
+    for (let y = minY; y <= maxY; y += 50) s += `<line x1="${L}" x2="${W - R}" y1="${sy(y)}" y2="${sy(y)}" stroke="#e6eef0"/><text x="${L - 6}" y="${sy(y) + 4}" text-anchor="end">${y}</text>`;
+    [10, 30, 100, 300, 1000, 3000].forEach((x) => { s += `<line x1="${sx(x)}" x2="${sx(x)}" y1="${T}" y2="${H - B}" stroke="#f0f4f5"/><text x="${sx(x)}" y="${H - B + 15}" text-anchor="middle">${x >= 1000 ? x / 1000 + "km" : x + "m"}</text>`; });
+    s += `<text x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle">いちばん近い川（OSMの river）までの距離 → 遠い</text>`;
+    s += `<text x="12" y="${(T + H - B) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(T + H - B) / 2})">標高 m</text>`;
+    const dots = pts.map((p) => ({ p, x: sx(p.nearest_river_m), y: sy(p.elevation_m) }));
+    const boxes = dots.map((d) => ({ x0: d.x - 8, x1: d.x + 8, y0: d.y - 8, y1: d.y + 8 }));
+    const hit = (b) => boxes.some((q) => b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0) || b.x0 < L || b.x1 > W - 2 || b.y0 < 2;
+    dots.forEach((d) => { s += `<g class="pt" tabindex="0" role="button" data-id="${esc(d.p.feature_id)}" aria-label="${esc(d.p.name)} 標高${d.p.elevation_m}m 川まで${Math.round(d.p.nearest_river_m)}m"><circle cx="${d.x}" cy="${d.y}" r="7" fill="${d.p.in_watershed === "内" ? "#2f7d55" : "#1c7fb0"}" stroke="#fff" stroke-width="2"/></g>`; });
+    dots.slice().sort((a, b) => a.y - b.y).forEach((d) => {
+      const name = d.p.name.replace("札所12番", "");
+      const w = name.length * 11.5 + 4, h = 14;
+      const cands = [[10, -7, "start"], [-10, -7, "end"], [-w / 2, -24, "start"], [-w / 2, 10, "start"], [10, 6, "start"], [-10, 6, "end"], [10, -20, "start"], [-10, -20, "end"]];
+      let pick = cands[0];
+      for (const c of cands) {
+        const bx0 = c[2] === "end" ? d.x + c[0] - w : d.x + c[0];
+        const b = { x0: bx0, x1: bx0 + w, y0: d.y + c[1], y1: d.y + c[1] + h };
+        if (!hit(b)) { pick = c; boxes.push(b); break; }
+      }
+      s += `<text class="lbl" x="${d.x + pick[0]}" y="${d.y + pick[1] + 11}" text-anchor="${pick[2]}">${esc(name)}</text>`;
     });
     return s + "</svg>";
   }
 
-  function statsRow(label, st, unit) {
-    if (!st) return `<tr><td>${label}</td><td colspan="6">—</td></tr>`;
-    return `<tr><td>${label}</td><td>${st.n}</td><td>${st.mean}</td><td>${st.median}</td><td>${st.sd ?? "—"}</td><td>${st.min}</td><td>${st.max}</td></tr>`;
-  }
-
-  function turfCheck() {
-    // ブラウザ上で Turf.js により流域内外・バッファ内外を再判定し、データセットの値と照合
-    const ws = state.lab.watershed?.features?.[0];
-    const bf = state.lab.buffer?.features?.[0];
-    if (!ws || !bf) return "研究室データが読み込めなかったため、Turf.jsによる再判定は未実施です。";
-    let agree = 0, n = 0, inWs = 0;
-    state.features.filter((f) => f.properties.verified).forEach((f) => {
-      const inside = turf.booleanPointInPolygon(f, ws);
-      const inside2 = turf.booleanPointInPolygon(f, bf);
-      n += 1; if (inside) inWs += 1;
-      if ((inside ? "内" : "外") === f.properties.in_watershed && inside2 === inBuffer(f.properties)) agree += 1;
+  function renderTerrainStory() {
+    const all = state.features.map((f) => f.properties);
+    const ver = all.filter((p) => p.verified && inBuffer(p));
+    const inside = ver.filter((p) => p.in_watershed === "内");
+    const est = all.filter((p) => !p.verified && inBuffer(p));
+    const high = ver.slice().sort((a, b) => b.elevation_m - a.elevation_m)[0];
+    const insideElev = inside.map((p) => Math.round(p.elevation_m));
+    $("#terrainStory").innerHTML = `
+      <div class="story">
+        <p>場所がはっきりしている <b class="n">${ver.length}</b> か所の湧き水を、標高と川からの距離で並べました。<span style="color:#2f7d55">●</span>は横瀬川の流域、<span style="color:#1c7fb0">●</span>は流域の外（荒川・浦山川側）です。点を押すとその湧き水を開きます。</p>
+        ${scatterSVG(ver)}
+        <p>横瀬川の流域にあるのは <b>${inside.map((p) => esc(p.name)).join("</b> と <b>")}</b>。標高${Math.min(...insideElev)}〜${Math.max(...insideElev)}mの谷の中で、沢や川の近くにあります。</p>
+        <p>いちばん高いのは <b>${esc(high.name)}</b>（${Math.round(high.elevation_m)}m）で、${esc(high.nearest_river)}のほとりにあります。秩父の市街地にある龍神水と、丘陵から湧く野坂寺の水は、川から1km前後離れています。</p>
+        <p class="note">標高は国土地理院の標高API（寺社・番地の位置の値）。川はOpenStreetMapに描かれた川・沢で、街なかの小さな水路や暗渠は入っていないことがあります。場所が未確認の ${est.length} か所（${est.map((p) => esc(p.name)).join("、")}）は、正確な位置が分からないためこの図に入れていません。</p>
+      </div>`;
+    $("#terrainStory").querySelectorAll(".pt").forEach((g) => {
+      const go = () => selectFeature(g.dataset.id, { manual: true });
+      g.addEventListener("click", go);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
     });
-    const area = (turf.area(ws) / 1e6).toFixed(1);
-    return `Turf.jsでブラウザ上に再判定：検証済み${n}件中 流域内${inWs}件、データセットとの一致 ${agree}/${n}件（流域界の面積 約${area} km²）。`;
   }
 
-  function renderAnalysis() {
-    const s = state.summary;
-    if (!s) return;
-    const ver = state.features.filter((f) => f.properties.verified && inBuffer(f.properties)).map((f) => f.properties);
-    const est = state.features.filter((f) => !f.properties.verified && inBuffer(f.properties)).map((f) => f.properties);
-    const wsColor = (p) => (p.in_watershed === "内" ? "#2f7d55" : "#1f7fa3");
-    const elevItems = ver.slice().sort((a, b) => b.elevation_m - a.elevation_m).map((p) => ({ label: p.name, value: p.elevation_m, color: wsColor(p) }));
-    const distItems = ver.slice().sort((a, b) => a.nearest_waterway_m - b.nearest_waterway_m).map((p) => ({ label: p.name, value: Math.round(p.nearest_waterway_m), color: wsColor(p) }));
-    const riverItems = ver.slice().sort((a, b) => a.nearest_river_m - b.nearest_river_m).map((p) => ({ label: p.name, value: Math.round(p.nearest_river_m), color: wsColor(p) }));
-    const maxElev = Math.ceil(Math.max(...elevItems.map((i) => i.value)) / 100) * 100;
-    const maxDist = Math.ceil(Math.max(...riverItems.map((i) => i.value), ...distItems.map((i) => i.value)) / 500) * 500;
-
-    $("#analysis").innerHTML = `
-      <h3>対象範囲内の湧水（${s.in_buffer_total}件）</h3>
-      <div class="kpis">
-        <div class="kpi"><b>${s.in_buffer_verified}</b><span>検証済み（A/B）</span></div>
-        <div class="kpi warn"><b>${s.in_buffer_estimated}</b><span>推定座標（C/D）</span></div>
-        <div class="kpi green"><b>${s.watershed_verified.inside}<small style="font-size:13px"> / ${s.watershed_verified.outside}</small></b><span>流域内 / 流域外（検証済み）</span></div>
-      </div>
-      <p class="note">ランク内訳：A ${s.rank_counts_in_buffer.A}・B ${s.rank_counts_in_buffer.B}・C ${s.rank_counts_in_buffer.C}・D ${s.rank_counts_in_buffer.D}。推定座標の${s.watershed_estimated_undetermined}件は流域内外を「判定不能」としています（代表点で判定した場合の参考値は 内${s.watershed_estimated_reference.inside}・外${s.watershed_estimated_reference.outside}）。</p>
-      <p class="check">${esc(turfCheck())}</p>
-
-      <h3>検証済み地点の標高（m）</h3>
-      ${svgBars(elevItems, { unit: "", max: maxElev, color: "#1f7fa3" })}
-      <p class="note"><span class="dot" style="background:#2f7d55"></span>横瀬川流域内 <span class="dot" style="background:#1f7fa3"></span>流域外。標高は国土地理院標高API（1mレーザDEM）による地点（施設）の値です。</p>
-
-      <h3>最寄りの水路・河川までの距離（m）</h3>
-      <p class="note">水路（OSM waterway=river/stream）</p>
-      ${svgBars(distItems, { unit: "", max: maxDist, color: "#3a9ad9" })}
-      <p class="note">河川（OSM waterway=river）</p>
-      ${svgBars(riverItems, { unit: "", max: maxDist, color: "#1a6fb5" })}
-
-      <table class="stats"><thead><tr><th>指標（検証済み）</th><th>n</th><th>平均</th><th>中央値</th><th>標準偏差</th><th>最小</th><th>最大</th></tr></thead>
-      <tbody>
-        ${statsRow("標高 m", s.elevation_verified)}
-        ${statsRow("標高 m（流域内）", s.elevation_by_watershed.inside)}
-        ${statsRow("標高 m（流域外）", s.elevation_by_watershed.outside)}
-        ${statsRow("水路距離 m", s.nearest_waterway_verified)}
-        ${statsRow("河川距離 m", s.nearest_river_verified)}
-      </tbody></table>
-
-      <div class="excluded"><b>分析から除外した ${est.length} 件</b>：${est.map((p) => esc(p.name)).join("、")}<br>
-      環境省の原表に緯度経度がなく、所在地が大字・地区名まで（または町名のみ）のため、地図上の点は地区・町の代表点です。実際の湧出点とは数百m〜数km離れている可能性があり、標高や河川距離を計算すると誤った結論になるため除外しました。妙見七つ井戸と虚空蔵寺の水は同じ代表点に重なっています。</div>
-
-      <h3>読み取りの注意</h3>
-      <p class="note">検証済みは6件と少なく、統計は記述的な目安です。位置の多くは寺社の境内（導水先・利用地点）で、湧出点そのものではありません。水路距離はOSMに描かれた水路に限られ、市街地の暗渠・小水路は反映されていない可能性があります。</p>`;
+  function setTerrain(on) {
+    document.querySelector('[data-layer="terrain"]').checked = on;
+    map.setTerrain(on ? { source: "dem", exaggeration: 1.4 } : null);
   }
-
-  /* ---------- UI ---------- */
-  document.querySelectorAll(".tabs [role=tab]").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      document.querySelectorAll(".tabs [role=tab]").forEach((t) => {
-        const on = t === tab;
-        t.setAttribute("aria-selected", on ? "true" : "false");
-        document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
-      });
-      $("#panel").classList.remove("collapsed");
-    });
+  $("#viewBuko").addEventListener("click", () => {
+    setTerrain(true);
+    // 横瀬の町の北側から、南にそびえる武甲山を見る
+    map.flyTo({ center: [139.1, 35.975], zoom: 12.4, pitch: 66, bearing: 190, duration: 2500, essential: true });
+    if (window.innerWidth < 760) $("#panel").classList.add("collapsed");
   });
+  $("#viewWs").addEventListener("click", () => {
+    const ws = state.lab.watershed;
+    if (!ws) return;
+    const b = turf.bbox(ws);
+    map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, pitch: map.getTerrain() ? 50 : 0, bearing: 0, duration: 1500 });
+  });
+  $("#viewFlat").addEventListener("click", () => { setTerrain(false); map.easeTo({ pitch: 0, bearing: 0, duration: 800 }); });
+
+  /* ---------- UI 配線 ---------- */
+  function showTab(id) {
+    document.querySelectorAll(".tabs [role=tab]").forEach((t) => {
+      const on = t.id === id;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+  }
+  document.querySelectorAll(".tabs [role=tab]").forEach((tab) => tab.addEventListener("click", () => { showTab(tab.id); $("#panel").classList.remove("collapsed"); }));
   $("#search").addEventListener("input", (e) => { state.query = e.target.value; applyFilters(); });
-  document.querySelectorAll(".filters input").forEach((cb) => cb.addEventListener("change", () => {
-    cb.checked ? state.ranks.add(cb.value) : state.ranks.delete(cb.value);
-    applyFilters();
-  }));
-  $("#showOutside").addEventListener("change", (e) => { state.showOutside = e.target.checked; applyFilters(); });
+  $("#sortSel").addEventListener("change", (e) => { state.sort = e.target.value; applyFilters(); });
+  $("#showOutside").addEventListener("change", (e) => { state.showOutside = e.target.checked; renderChips(); applyFilters(); });
   $("#tourBtn").addEventListener("click", () => (state.touring ? stopTour() : startTour()));
 
   const LAYER_GROUPS = {
-    springs: ["springs-ver", "springs-est", "springs-sel", "springs-label"],
-    town: ["town-line"], buffer: ["buffer-line"], watershed: ["watershed-fill", "watershed-line"],
-    rivers: ["rivers-river", "rivers-stream"], relief: ["relief"], hillshade: ["hillshade"],
+    watershed: ["watershed-fill", "watershed-line"], rivers: ["rivers-river", "rivers-stream"], relief: ["relief"],
+    hillshade: ["hillshade"], stations: ["stations-pt", "stations-lbl"], town: ["town-line"], buffer: ["buffer-line"],
   };
   document.querySelectorAll("[data-layer]").forEach((cb) => cb.addEventListener("change", () => {
     const key = cb.dataset.layer;
     if (key === "terrain") {
-      if (cb.checked) { map.setTerrain({ source: "dem", exaggeration: 1.4 }); map.easeTo({ pitch: 60, duration: 800 }); }
-      else { map.setTerrain(null); map.easeTo({ pitch: 0, duration: 600 }); }
+      setTerrain(cb.checked);
+      map.easeTo({ pitch: cb.checked ? 60 : 0, duration: 700 });
       return;
     }
     (LAYER_GROUPS[key] || []).forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", cb.checked ? "visible" : "none"));
@@ -409,18 +492,17 @@
     e.preventDefault();
     stopTour();
     clearSelection();
+    showTab("t-find");
     history.replaceState(null, "", location.pathname + location.search);
     map.flyTo({ ...HOME, pitch: map.getTerrain() ? 60 : 0, bearing: 0 });
   });
 
-  // 共有ダイアログ
   const dlg = $("#shareDialog");
   const topUrl = () => location.origin + location.pathname;
   $("#shareBtn").addEventListener("click", () => {
     $("#shareTop").value = topUrl();
-    const hasSel = !!state.selected;
-    $("#sharePointWrap").hidden = !hasSel;
-    if (hasSel) $("#sharePoint").value = `${topUrl()}#${state.selected}`;
+    $("#sharePointWrap").hidden = !state.selected;
+    if (state.selected) $("#sharePoint").value = `${topUrl()}#${state.selected}`;
     $("#copied").textContent = "";
     dlg.showModal();
   });
@@ -437,7 +519,8 @@
     $("#sheetHandle").setAttribute("aria-expanded", p.classList.contains("collapsed") ? "false" : "true");
     setTimeout(() => map.resize(), 250);
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && popup && !dlg.open) clearSelection(); });
-
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.selected && !dlg.open) { stopTour(); clearSelection(); history.replaceState(null, "", location.pathname + location.search); }
+  });
   $("#version").textContent = VERSION;
 })();

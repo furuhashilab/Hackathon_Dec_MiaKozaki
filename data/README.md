@@ -1,17 +1,18 @@
-# data/ — 横瀬町周辺 湧水データセット v0.1.0
+# data/ — 横瀬町周辺 湧水データセット v0.2.0
 
 ## ファイル
 
 | ファイル | 内容 | 配布 |
 | --- | --- | --- |
-| `yokoze_springs_v0.1.0_MK.geojson` | 公開用 Point GeoJSON（WGS84、座標が得られた21件） | ○ CC BY 4.0 |
-| `yokoze_springs_v0.1.0_MK.csv` | 公開用 CSV（UTF-8 BOM付き、全22件。座標不明の1件は lon/lat 空欄） | ○ CC BY 4.0 |
-| `yokoze_springs_v0.1.0_MK.xlsx` | 統合確認用（公開データ／環境省原本／座標根拠／精度ランクの4シート） | ○ CC BY 4.0 |
+| `yokoze_springs_v0.2.0_MK.geojson` | 公開用 Point GeoJSON（WGS84、座標が得られた21件） | ○ CC BY 4.0 |
+| `yokoze_springs_v0.2.0_MK.csv` | 公開用 CSV（UTF-8 BOM付き、全22件。座標不明の1件は lon/lat 空欄） | ○ CC BY 4.0 |
+| `yokoze_springs_v0.2.0_MK.xlsx` | 統合確認用（公開データ／環境省原本／座標根拠／精度ランクの4シート） | ○ CC BY 4.0 |
 | `analysis_summary.json` | 件数・標高・距離の集計結果（`scripts/build_dataset.py` が出力） | ○ CC BY 4.0 |
 | `raw/moe_saitama_springs_candidates_20261221.json` | 環境省「埼玉県の代表的な湧水」の該当22行（原文のまま） | ○ PDL1.0 |
 | `raw/coordinate_evidence_20261221.csv` | 座標の根拠（資料・地物ID・一致レベル） | ○ CC BY 4.0 |
 | `raw/gsi_elevation_20261221.csv` | 検証済み地点の標高（国土地理院 標高API） | ○ |
 | `raw/osm_waterway_distance_20261221.csv` | 検証済み地点から最寄り水路・河川までの距離（OSM） | ○ |
+| `raw/osm_poi_20261222.csv` | 駅7・札所3・武甲山の位置（OSM、Nominatim/Overpass） | ○ ODbL（非実質的部分） |
 
 件数の対応：環境省原本22行 = CSV 22行 = XLSX「公開データ」22行。GeoJSONは座標不明の `yokoze-spring-moe011`（不動名水）を除く21件。主キーは `feature_id`（`yokoze-spring-moe` + 環境省の表の行番号3桁）で、原表の並びが変わらない限り安定です。
 
@@ -66,6 +67,12 @@
 | `nearest_river_m`, `nearest_river` | 最寄りのOSM河川（river）までの距離（m）・名称 |
 | `same_coord_ids` | 同一座標に登録された他の `feature_id` |
 | `analysis_note` | 分析から除外した理由 |
+| `visit_category` | 訪問向けの区分：行ける（☆◎）／見るだけ（○）／立入できない（×）／枯渇（保全活動欄などに「枯渇」） |
+| `access_text`, `access_definition` | アクセス記号のやさしい言い換えと、環境省ページの定義（☆：可（目視、近接、触れる）、◎：可（目視、近接）、○：可（目視のみ）、×：不可、―：不明） |
+| `themes` | 説明文の語句で付けたテーマ（武甲山の水＝「武甲山」、寺社の湧水＝寺・神社・観音・不動・水神・札所・大日堂、歴史・伝承＝旧跡・伝え・神事・銘仙・最古・染色） |
+| `place_text` | 場所の分かり具合の説明 |
+| `nearest_station`, `nearest_station_m` | 最寄り駅と直線距離（m、10m単位、検証済みのみ） |
+| `nearby_fudasho` | 300m以内にある秩父札所（OSM） |
 | `source`, `source_url`, `source_retrieved` | 出典と取得日 |
 
 原表の「写真等」列はリンク文字列のみのため公開データには含めていません（原本JSON・XLSXには保持）。
@@ -78,9 +85,9 @@
 ## ライセンス
 
 - 本データセット（CSV / GeoJSON / XLSX / 集計）：**CC BY 4.0**
-  - 出典表示例：「横瀬 湧水マップ v0.1.0（古橋研究室 YOKOZE Atlas ハッカソン, MiaKozaki）。環境省ホームページ『埼玉県の代表的な湧水』（https://www.env.go.jp/water/yusui/result/sub2/saitama.html）を加工して作成」
+  - 出典表示例：「横瀬 湧水マップ v0.2.0（古橋研究室 YOKOZE Atlas ハッカソン, MiaKozaki）。環境省ホームページ『埼玉県の代表的な湧水』（https://www.env.go.jp/water/yusui/result/sub2/saitama.html）を加工して作成」
 - 原典の名称・所在地・説明文：環境省ホームページ、**公共データ利用規約（第1.0版）PDL1.0**（CC BY 4.0互換）。加工している旨を表示しています。
-- 座標の照合に用いたOSM地物の座標（5点）と水路距離：© OpenStreetMap contributors（ODbL 1.0）。OSMFの「非実質的部分（insubstantial）」の指針の範囲の利用として出典を表示しています。
+- 座標の照合に用いたOSM地物の座標（5点）、駅・札所・山の位置（11点）と水路距離：© OpenStreetMap contributors（ODbL 1.0）。OSMFの「非実質的部分（insubstantial）」の指針の範囲の利用として出典を表示しています。
 - 国土地理院 住所検索API・標高API：国土地理院コンテンツ利用規約に従い出典を表示。
 
 ### 配布しないデータ
