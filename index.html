@@ -7,23 +7,27 @@
 <meta name="description" content="横瀬町と周辺（行政界3kmバッファ）の湧き水13か所を、行けるかどうか・由来・行き方・地形とのつながりから探せるウェブマップ。YOKOZE Atlas 2026 ハッカソン成果物。">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho+B1:wght@600;800&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="app-header">
-  <a class="brand" href="./" id="titleLink" aria-label="トップに戻る">
-    <img src="assets/logo.svg" alt="" width="32" height="32">
-    <span class="brand-text">
-      <span class="brand-title">横瀬 湧水マップ <span class="version" id="version">v0.2.0</span></span>
-      <span class="brand-sub">武甲山のふもとの湧き水をたずねる</span>
-    </span>
+<header class="band">
+  <a class="brand" href="./" id="titleLink" aria-label="横瀬 湧水マップ トップに戻る">
+    <img src="assets/logo.svg" alt="" width="34" height="34">
+    <span class="brand-title">武甲山のふもとの湧き水</span>
+    <span class="brand-sub">横瀬 湧水マップ</span>
   </a>
-  <nav class="header-links">
-    <a href="https://github.com/furuhashilab/YOKOZEatlas2026" target="_blank" rel="noopener">YOKOZE Atlas</a>
-    <a href="https://github.com/furuhashilab/Hackathon_Dec_MiaKozaki" target="_blank" rel="noopener">GitHub</a>
+  <nav class="band-links" aria-label="関連リンク">
     <button type="button" class="icon-btn" id="shareBtn" aria-label="共有リンクを表示" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z"/></svg>
     </button>
+    <a class="icon-btn" href="https://github.com/furuhashilab/Hackathon_Dec_MiaKozaki" target="_blank" rel="noopener" aria-label="GitHubリポジトリ">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7 3.6 3.6 0 0 1 .1-2.7s.9-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg>
+    </a>
+    <a class="atlas" href="https://github.com/furuhashilab/YOKOZEatlas2026" target="_blank" rel="noopener">YOKOZE Atlas</a>
+    <span class="version" id="version">v0.2.0</span>
   </nav>
 </header>
 

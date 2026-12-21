@@ -12,7 +12,7 @@
     buffer: `${LAB}/ysdi/Boudary/3kmBuffer/YokozeTownBoundary_OSM_3kmBuffer.geojson`,
     watershed: `${LAB}/morigawa/watershed/YOKOZEriverWatershed.geojson`,
   };
-  const BASE_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+  const BASE_STYLE = "https://tiles.openfreemap.org/styles/positron"; // 落ち着いた地図に湧き水を浮かび上がらせる
   const MAPTERHORN_PLANET = "https://download.mapterhorn.com/planet.pmtiles";
   const MAPTERHORN_REGION = "https://download.mapterhorn.com/6-56-25.pmtiles"; // 横瀬町を含むz6タイル（z13〜16）
   const DEM_MAXZOOM = 14;
@@ -21,11 +21,11 @@
   const UNCERTAIN_RADIUS_KM = { C: 1.0, D: 2.5 };
 
   const CAT = {
-    "行ける": { key: "go", color: "#1c7fb0", label: "近くまで行ける" },
-    "見るだけ": { key: "see", color: "#2a9d8f", label: "見るだけ" },
-    "立入できない": { key: "no", color: "#7d8a8f", label: "立入できない" },
-    "枯渇": { key: "dry", color: "#a0703c", label: "枯渇" },
-    "不明": { key: "no", color: "#7d8a8f", label: "アクセス不明" },
+    "行ける": { key: "go", color: "#0897a6", label: "近くまで行ける" },
+    "見るだけ": { key: "see", color: "#2c9d93", label: "見るだけ" },
+    "立入できない": { key: "no", color: "#8c9597", label: "立入できない" },
+    "枯渇": { key: "dry", color: "#9a7a58", label: "枯渇" },
+    "不明": { key: "no", color: "#8c9597", label: "アクセス不明" },
   };
   const hasTheme = (p, t) => String(p.themes || "").split(" ").includes(t);
   const PURPOSES = [
@@ -93,50 +93,65 @@
   });
   const labReady = Promise.allSettled(Object.entries(LAB_URLS).map(([k, u]) => fetchJSON(u).then((g) => { state.lab[k] = g; })));
 
-  // 水滴アイコン（場所未確認は半透明＋「?」）
-  function dropImage(color, uncertain) {
-    const s = 2, w = 32 * s, h = 40 * s;
-    const c = document.createElement("canvas"); c.width = w; c.height = h;
+  // 場所が未確認の湧き水の記号：点線の輪に「?」
+  function ringImage() {
+    const k = 2, size = 30, c = document.createElement("canvas");
+    c.width = c.height = size * k;
     const g = c.getContext("2d");
-    g.scale(s, s);
-    const p = new Path2D("M16 2C16 2 4 17.5 4 25.5a12 12 0 0 0 24 0C28 17.5 16 2 16 2Z");
-    if (uncertain) {
-      g.fillStyle = "rgba(255,255,255,.92)"; g.fill(p);
-      g.setLineDash([3, 2]); g.lineWidth = 2.5; g.strokeStyle = color; g.stroke(p); g.setLineDash([]);
-      g.fillStyle = color; g.font = "bold 14px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText("?", 16, 26);
-    } else {
-      g.fillStyle = color; g.fill(p);
-      g.lineWidth = 2.5; g.strokeStyle = "#ffffff"; g.stroke(p);
-      g.beginPath(); g.ellipse(12, 24, 2.6, 4.2, -0.4, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,.75)"; g.fill();
+    g.scale(k, k);
+    g.beginPath(); g.arc(15, 15, 11, 0, Math.PI * 2);
+    g.fillStyle = "rgba(247,248,246,.92)"; g.fill();
+    g.setLineDash([3, 2.5]); g.lineWidth = 1.8; g.strokeStyle = "#a8642e"; g.stroke();
+    g.fillStyle = "#a8642e"; g.font = "bold 13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", 15, 15.5);
+    return { width: size * k, height: size * k, data: g.getImageData(0, 0, size * k, size * k).data };
+  }
+
+  // 背景地図を石灰岩のような落ち着いた色に寄せる
+  function tuneBasemap() {
+    map.getStyle().layers.forEach((l) => {
+      const sl = l["source-layer"];
+      try {
+        if (l.type === "background") map.setPaintProperty(l.id, "background-color", "#e9ece8");
+        else if (sl === "water" && l.type === "fill") map.setPaintProperty(l.id, "fill-color", "#c6dfe3");
+        else if ((sl === "landcover" || sl === "park") && l.type === "fill") map.setPaintProperty(l.id, "fill-color", "#dbe3d6");
+        else if (sl === "waterway" && l.type === "line") map.setPaintProperty(l.id, "line-color", "#9fc6d6");
+      } catch (e) { /* 一部のレイヤーは色の指定方法が異なるため無視 */ }
+    });
+  }
+
+  // 「行ける」湧き水の波紋。動きを減らす設定のときは止める
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function ripple(now) {
+    if (map.getLayer("springs-pulse")) {
+      const t = (now % 2600) / 2600;
+      map.setPaintProperty("springs-pulse", "circle-radius", 9 + 26 * t);
+      map.setPaintProperty("springs-pulse", "circle-stroke-opacity", 0.7 * (1 - t));
     }
-    return { width: w, height: h, data: g.getImageData(0, 0, w, h).data };
+    requestAnimationFrame(ripple);
   }
 
   map.on("load", async () => {
     status("湧き水を読み込み中…");
     const before = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
-    Object.values(CAT).forEach((c) => {
-      if (!map.hasImage(`drop-${c.key}`)) map.addImage(`drop-${c.key}`, dropImage(c.color, false), { pixelRatio: 2 });
-      if (!map.hasImage(`drop-${c.key}-u`)) map.addImage(`drop-${c.key}-u`, dropImage(c.color, true), { pixelRatio: 2 });
-    });
+    tuneBasemap();
+    if (!map.hasImage("ring-q")) map.addImage("ring-q", ringImage(), { pixelRatio: 2 });
 
     map.addSource("relief", { type: "raster", tileSize: 256, maxzoom: 15, tiles: ["https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png"], attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル（色別標高図）</a>' });
     map.addLayer({ id: "relief", type: "raster", source: "relief", paint: { "raster-opacity": 0.5 }, layout: { visibility: "none" } }, before);
     map.addSource("dem", { type: "raster-dem", tiles: ["mapterhorn://{z}/{x}/{y}"], encoding: "terrarium", tileSize: 512, maxzoom: DEM_MAXZOOM, attribution: '<a href="https://mapterhorn.com/" target="_blank">Mapterhorn</a>' });
-    map.addLayer({ id: "hillshade", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": 0.4, "hillshade-shadow-color": "#2d4a45", "hillshade-highlight-color": "#ffffff" } }, before);
+    map.addLayer({ id: "hillshade", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": 0.55, "hillshade-shadow-color": "#56635f", "hillshade-highlight-color": "#fbfbf8", "hillshade-accent-color": "#7d8a84" } }, before);
 
     const omt = Object.entries(map.getStyle().sources).find(([, s]) => s.type === "vector")?.[0];
     if (omt) {
-      map.addLayer({ id: "rivers-stream", type: "line", source: omt, "source-layer": "waterway", minzoom: 11, filter: ["in", ["get", "class"], ["literal", ["stream", "ditch", "drain", "canal"]]], paint: { "line-color": "#3a9ad9", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.7, 16, 2.4] } }, before);
-      map.addLayer({ id: "rivers-river", type: "line", source: omt, "source-layer": "waterway", filter: ["==", ["get", "class"], "river"], paint: { "line-color": "#1a6fb5", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.4, 16, 5.5] } }, before);
+      map.addLayer({ id: "rivers-stream", type: "line", source: omt, "source-layer": "waterway", minzoom: 11, filter: ["in", ["get", "class"], ["literal", ["stream", "ditch", "drain", "canal"]]], paint: { "line-color": "#5aa6d2", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.6, 16, 2.2] } }, before);
+      map.addLayer({ id: "rivers-river", type: "line", source: omt, "source-layer": "waterway", filter: ["==", ["get", "class"], "river"], paint: { "line-color": "#2f86bd", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.3, 16, 5] } }, before);
     }
 
     await labReady;
     if (state.lab.watershed) {
       map.addSource("watershed", { type: "geojson", data: state.lab.watershed });
-      map.addLayer({ id: "watershed-fill", type: "fill", source: "watershed", paint: { "fill-color": "#2f7d55", "fill-opacity": 0.1 } }, before);
-      map.addLayer({ id: "watershed-line", type: "line", source: "watershed", paint: { "line-color": "#2f7d55", "line-width": 2.2, "line-opacity": 0.85 } });
+      map.addLayer({ id: "watershed-fill", type: "fill", source: "watershed", paint: { "fill-color": "#5d7a52", "fill-opacity": 0.12 } }, before);
+      map.addLayer({ id: "watershed-line", type: "line", source: "watershed", paint: { "line-color": "#5d7a52", "line-width": 2, "line-opacity": 0.9 } });
     }
     if (state.lab.buffer) {
       map.addSource("buffer", { type: "geojson", data: state.lab.buffer });
@@ -145,14 +160,14 @@
     if (state.lab.town) {
       const town = { type: "FeatureCollection", features: state.lab.town.features.filter((f) => /Polygon/.test(f.geometry.type)) };
       map.addSource("town", { type: "geojson", data: town });
-      map.addLayer({ id: "town-line", type: "line", source: "town", paint: { "line-color": "#34444a", "line-width": 2, "line-opacity": 0.6 } });
+      map.addLayer({ id: "town-line", type: "line", source: "town", paint: { "line-color": "#1d2b2d", "line-width": 1.4, "line-opacity": 0.55, "line-dasharray": [6, 3] } });
     }
     const missing = Object.keys(LAB_URLS).filter((k) => !state.lab[k]);
 
     await dataReady;
     // 駅
     map.addSource("stations", { type: "geojson", data: { type: "FeatureCollection", features: state.pois.filter((p) => p.kind === "station").map((p) => ({ type: "Feature", properties: { name: p.name }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) } });
-    map.addLayer({ id: "stations-pt", type: "circle", source: "stations", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#333", "circle-stroke-width": 2.5 } });
+    map.addLayer({ id: "stations-pt", type: "circle", source: "stations", paint: { "circle-radius": 4.5, "circle-color": "#ffffff", "circle-stroke-color": "#1d2b2d", "circle-stroke-width": 2 } });
     map.addLayer({ id: "stations-lbl", type: "symbol", source: "stations", minzoom: 11, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11.5, "text-offset": [0, 1.1], "text-anchor": "top" }, paint: { "text-color": "#333", "text-halo-color": "#fff", "text-halo-width": 1.5 } });
 
     // 場所が未確認の湧き水：目安の範囲（代表点を中心にした円）
@@ -163,20 +178,27 @@
     map.addLayer({ id: "unc-line", type: "line", source: "uncertain", filter: ["==", ["get", "feature_id"], ""], paint: { "line-color": "#c27a2c", "line-width": 1.5, "line-dasharray": [2, 2], "line-opacity": 0.8 } });
 
     // 湧き水
-    const fc = { type: "FeatureCollection", features: state.features.map((f) => ({ ...f, properties: { ...f.properties, icon: `drop-${cat(f.properties).key}${f.properties.verified ? "" : "-u"}`, label: f.properties.verified ? f.properties.name : `${f.properties.name}（場所未確認）` } })) };
+    const fc = { type: "FeatureCollection", features: state.features.map((f) => ({ ...f, properties: { ...f.properties, color: cat(f.properties).color, label: f.properties.verified ? f.properties.name : `${f.properties.name}（場所未確認）` } })) };
     map.addSource("springs", { type: "geojson", data: fc });
-    map.addLayer({ id: "springs-sel", type: "circle", source: "springs", filter: ["==", ["get", "feature_id"], ""], paint: { "circle-radius": 22, "circle-color": "rgba(240,180,41,.25)", "circle-stroke-color": "#f0b429", "circle-stroke-width": 3, "circle-translate": [0, -12] } });
+    const ver = ["==", ["get", "verified"], true];
+    map.addLayer({ id: "springs-sel", type: "circle", source: "springs", filter: ["==", ["get", "feature_id"], ""], paint: { "circle-radius": 24, "circle-color": "rgba(8,151,166,.12)", "circle-stroke-color": "#1d2b2d", "circle-stroke-width": 1.5 } });
+    // 波紋：外側の2本の輪＋芯。「行ける」湧き水だけ外へ広がる輪が動く
+    map.addLayer({ id: "springs-pulse", type: "circle", source: "springs", filter: ["all", ver, ["==", ["get", "visit_category"], "行ける"]], paint: { "circle-radius": 7, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 1.4, "circle-stroke-opacity": 0.5 } });
+    map.addLayer({ id: "springs-ring2", type: "circle", source: "springs", filter: ver, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 12, 15, 18], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 1, "circle-stroke-opacity": 0.45 } });
+    map.addLayer({ id: "springs-ring1", type: "circle", source: "springs", filter: ver, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 8, 15, 12], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 1.6, "circle-stroke-opacity": 0.8 } });
+    map.addLayer({ id: "springs-core", type: "circle", source: "springs", filter: ver, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 4, 15, 6], "circle-color": ["get", "color"], "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2 } });
     map.addLayer({
       id: "springs", type: "symbol", source: "springs",
       layout: {
-        "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.75, 14, 1.1], "icon-anchor": "bottom", "icon-allow-overlap": true,
-        "text-field": ["step", ["zoom"], "", 11.6, ["get", "label"]], "text-font": ["Noto Sans Regular"], "text-size": 12.5, "text-anchor": "top", "text-offset": [0, 0.3], "text-optional": true,
+        "icon-image": ["case", ["get", "verified"], "", "ring-q"], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 14, 1.05], "icon-allow-overlap": true,
+        "text-field": ["step", ["zoom"], "", 11.6, ["get", "label"]], "text-font": ["Noto Sans Regular"], "text-size": 12.5, "text-anchor": "top", "text-offset": [0, 1.0], "text-optional": true,
         "symbol-sort-key": ["case", ["get", "verified"], 0, 1],
       },
-      paint: { "text-color": ["case", ["get", "verified"], "#0e4f63", "#8a4b00"], "text-halo-color": "#ffffff", "text-halo-width": 1.8 },
+      paint: { "text-color": ["case", ["get", "verified"], "#0b3d4a", "#8a4f20"], "text-halo-color": "#f7f8f6", "text-halo-width": 1.8 },
     });
-    map.on("click", "springs", (e) => selectFeature(e.features[0].properties.feature_id, { manual: true }));
-    ["springs"].forEach((id) => {
+    if (!calm) requestAnimationFrame(ripple);
+    ["springs", "springs-core", "springs-ring1"].forEach((id) => map.on("click", id, (e) => selectFeature(e.features[0].properties.feature_id, { manual: true })));
+    ["springs", "springs-core", "springs-ring1"].forEach((id) => {
       map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
     });
@@ -202,7 +224,7 @@
       state.purpose = b.dataset.id; renderChips(); applyFilters();
     }));
     const go = base.filter((f) => f.properties.visit_category === "行ける").length;
-    $("#lead").innerHTML = `横瀬町とその周りの湧き水 <b>${base.length}</b> か所。そのうち <b>${go}</b> か所は近くまで行けます。`;
+    $("#lead").innerHTML = `武甲山のふもと、横瀬町とその周りに湧き水が <b>${base.length}</b> か所。そのうち <b>${go}</b> か所は、近くまで行って見られます。`;
   }
 
   function visibleFeatures() {
@@ -242,7 +264,12 @@
     const vis = visibleFeatures();
     const ids = vis.map((f) => f.properties.feature_id);
     const flt = ["in", ["get", "feature_id"], ["literal", ids]];
-    if (map.getLayer("springs")) map.setFilter("springs", flt);
+    if (map.getLayer("springs")) {
+      const ver = ["==", ["get", "verified"], true];
+      map.setFilter("springs", flt);
+      ["springs-ring1", "springs-ring2", "springs-core"].forEach((l) => map.setFilter(l, ["all", ver, flt]));
+      map.setFilter("springs-pulse", ["all", ver, ["==", ["get", "visit_category"], "行ける"], flt]);
+    }
     $("#count").textContent = `${vis.length} か所を表示` + (state.sort === "station" ? "（場所がはっきりしている湧き水を駅に近い順に）" : "");
     $("#cards").innerHTML = vis.map((f) => {
       const p = f.properties;
@@ -334,7 +361,7 @@
       map.setLayoutProperty("springs", "text-field", labelExpr(id));
     }
     if (label) label.remove();
-    label = new maplibregl.Popup({ offset: [0, -30], closeButton: false, closeOnClick: false, focusAfterOpen: false })
+    label = new maplibregl.Popup({ offset: [0, -18], closeButton: false, closeOnClick: false, focusAfterOpen: false })
       .setLngLat(f.geometry.coordinates).setText(p.verified ? p.name : `${p.name}（このあたり）`).addTo(map);
     const z = p.verified ? 14.6 : 12.6;
     map.flyTo({ center: f.geometry.coordinates, zoom: z, speed: 0.9, essential: true });
@@ -404,7 +431,7 @@
     const dots = pts.map((p) => ({ p, x: sx(p.nearest_river_m), y: sy(p.elevation_m) }));
     const boxes = dots.map((d) => ({ x0: d.x - 8, x1: d.x + 8, y0: d.y - 8, y1: d.y + 8 }));
     const hit = (b) => boxes.some((q) => b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0) || b.x0 < L || b.x1 > W - 2 || b.y0 < 2;
-    dots.forEach((d) => { s += `<g class="pt" tabindex="0" role="button" data-id="${esc(d.p.feature_id)}" aria-label="${esc(d.p.name)} 標高${d.p.elevation_m}m 川まで${Math.round(d.p.nearest_river_m)}m"><circle cx="${d.x}" cy="${d.y}" r="7" fill="${d.p.in_watershed === "内" ? "#2f7d55" : "#1c7fb0"}" stroke="#fff" stroke-width="2"/></g>`; });
+    dots.forEach((d) => { s += `<g class="pt" tabindex="0" role="button" data-id="${esc(d.p.feature_id)}" aria-label="${esc(d.p.name)} 標高${d.p.elevation_m}m 川まで${Math.round(d.p.nearest_river_m)}m"><circle cx="${d.x}" cy="${d.y}" r="7" fill="${d.p.in_watershed === "内" ? "#5d7a52" : "#0897a6"}" stroke="#fff" stroke-width="2"/></g>`; });
     dots.slice().sort((a, b) => a.y - b.y).forEach((d) => {
       const name = d.p.name.replace("札所12番", "");
       const w = name.length * 11.5 + 4, h = 14;
@@ -429,7 +456,7 @@
     const insideElev = inside.map((p) => Math.round(p.elevation_m));
     $("#terrainStory").innerHTML = `
       <div class="story">
-        <p>場所がはっきりしている <b class="n">${ver.length}</b> か所の湧き水を、標高と川からの距離で並べました。<span style="color:#2f7d55">●</span>は横瀬川の流域、<span style="color:#1c7fb0">●</span>は流域の外（荒川・浦山川側）です。点を押すとその湧き水を開きます。</p>
+        <p>場所がはっきりしている <b class="n">${ver.length}</b> か所の湧き水を、標高と川からの距離で並べました。<span style="color:#5d7a52">●</span>は横瀬川の流域、<span style="color:#0897a6">●</span>は流域の外（荒川・浦山川側）です。点を押すとその湧き水を開きます。</p>
         ${scatterSVG(ver)}
         <p>横瀬川の流域にあるのは <b>${inside.map((p) => esc(p.name)).join("</b> と <b>")}</b>。標高${Math.min(...insideElev)}〜${Math.max(...insideElev)}mの谷の中で、沢や川の近くにあります。</p>
         <p>いちばん高いのは <b>${esc(high.name)}</b>（${Math.round(high.elevation_m)}m）で、${esc(high.nearest_river)}のほとりにあります。秩父の市街地にある龍神水と、丘陵から湧く野坂寺の水は、川から1km前後離れています。</p>
