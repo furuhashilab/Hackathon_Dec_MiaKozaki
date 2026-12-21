@@ -73,6 +73,8 @@ button { font: inherit; color: inherit; }
 .search-row input, .search-row select { border: 0; border-bottom: 1px solid var(--ink-2); background: transparent; border-radius: 0; padding: 6px 2px; font-size: 16px; }
 .search-row input { flex: 1; }
 .search-row select { font-size: 13px; max-width: 112px; cursor: pointer; }
+.tour-btn { border: 1px solid var(--pool); background: rgba(255,255,255,.4); color: var(--pool); padding: 0 12px; cursor: pointer; font-size: 13px; white-space: nowrap; border-radius: 999px; }
+.tour-btn[aria-pressed="true"] { background: var(--pool); color: #fff; }
 .count { font-size: 12px; color: var(--ink-2); margin: 14px 0 4px; }
 .toggle-line { font-size: 12.5px; display: block; margin: 14px 0 0; color: var(--ink-2); }
 
@@ -163,28 +165,9 @@ details.src summary { cursor: pointer; min-height: 32px; }
 .dl a:hover { background: var(--pool); color: #fff; }
 .sources { padding-left: 1.2em; font-size: 12.5px; line-height: 1.8; }
 
-/* ---- 湧き水の旅 ---- */
-.journey-btn { display: block; width: 100%; text-align: left; border: 0; cursor: pointer; margin: 0 0 14px; padding: 14px 18px; background: var(--pool); color: #fff; font-family: var(--mincho); font-weight: 700; font-size: 19px; letter-spacing: .04em; position: relative; overflow: hidden; }
-.journey-btn span { display: block; font-family: var(--gothic); font-weight: 400; font-size: 12px; opacity: .8; letter-spacing: 0; margin-top: 2px; }
-.journey-btn::after { content: ""; position: absolute; right: -26px; top: 50%; width: 92px; height: 92px; margin-top: -46px; border-radius: 50%;
-  background: radial-gradient(circle, transparent 0 18px, rgba(127,224,230,.6) 19px 20px, transparent 21px 32px, rgba(127,224,230,.4) 33px 34px, transparent 35px 45px, rgba(127,224,230,.25) 46px 47px, transparent 48px); }
-.journey-btn:hover { background: #0e4b5b; }
+/* ---- スタンプの数 ---- */
 .stamp-line { font-size: 13px; color: var(--ink-2); margin: -4px 0 14px; }
 .stamp-line b { color: #a07a14; font-family: var(--mincho); font-size: 17px; }
-.story-card { position: absolute; left: 24px; bottom: 34px; width: min(440px, calc(100% - 48px)); background: rgba(247,248,246,.96); z-index: 3; padding: 18px 22px 14px; border-left: 4px solid; border-image: linear-gradient(180deg, #8fdce4, var(--spring) 60%, var(--pool)) 1; box-shadow: 0 6px 30px rgba(11,61,74,.18); }
-.story-step { font-size: 12px; color: var(--ink-2); display: flex; gap: 6px; align-items: center; }
-.story-step i { display: inline-block; width: 18px; height: 3px; background: var(--hair); }
-.story-step i.on { background: var(--spring); }
-.story-card h2 { font-family: var(--mincho); font-weight: 700; font-size: 28px; line-height: 1.3; margin: 8px 0 8px; letter-spacing: .06em; color: var(--pool); }
-.story-card p { font-family: var(--mincho); font-weight: 400; font-size: 15px; line-height: 1.9; margin: 0 0 6px; }
-.story-card .src-note { font-family: var(--gothic); font-weight: 400; font-size: 11.5px; color: var(--ink-2); }
-.story-nav { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
-.story-nav button { border: 1px solid var(--pool); background: transparent; color: var(--pool); border-radius: 999px; padding: 0 14px; min-height: 40px; cursor: pointer; font-size: 13.5px; }
-.story-nav button.primary { background: var(--pool); color: #fff; }
-.story-nav .spacer { flex: 1; }
-.story-nav .quiet { border-color: transparent; color: var(--ink-2); padding: 0 6px; }
-.story-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; }
-.story-links button { border: 0; background: none; color: var(--spring); font-family: var(--mincho); font-weight: 700; font-size: 15px; cursor: pointer; padding: 2px 0; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---- スタンプ ---- */
 .stamp-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 8px; border-radius: 999px; border: 1.5px dashed #b8901f; background: transparent; color: #7a5c0c; cursor: pointer; font-family: var(--mincho); font-weight: 700; font-size: 15px; margin: 4px 0 6px; }
@@ -235,18 +218,10 @@ dialog::backdrop { background: rgba(11,61,74,.45); }
 .card:hover { background: rgba(255,255,255,.35); }
 .card[aria-current="true"] { background: rgba(255,255,255,.5); }
 .search-row input, .search-row select { border-bottom-color: rgba(29,43,45,.45); }
-.journey-btn { background: linear-gradient(120deg, rgba(8,52,64,.88), rgba(8,120,135,.82)); border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 6px 18px rgba(8,52,64,.2); }
-.journey-btn:hover { background: linear-gradient(120deg, rgba(8,52,64,.95), rgba(8,135,150,.9)); }
 .d-story { background: linear-gradient(90deg, rgba(255,255,255,.45), rgba(255,255,255,0)); padding-top: 8px; padding-bottom: 8px; }
 .warn { background: rgba(243,230,218,.75); }
 .actions a { background: rgba(8,52,64,.88); }
 .actions a.sub, .dl a, .view-btns button, .tour-btn { background: rgba(255,255,255,.4); }
-.story-card {
-  left: calc(var(--band-w) + var(--panel-w) + 42px); border-radius: 0 16px 16px 0;
-  background: linear-gradient(165deg, rgba(248,253,253,.78), rgba(222,242,244,.66));
-  -webkit-backdrop-filter: blur(8px) saturate(1.3); backdrop-filter: blur(8px) saturate(1.3);
-  box-shadow: 0 14px 44px rgba(8,52,64,.22), inset 0 1px 0 rgba(255,255,255,.9);
-}
 .status { background: rgba(248,253,253,.85); border-radius: 999px; }
 .maplibregl-popup-content { background: rgba(248,253,253,.9); border-radius: 10px; border: 1px solid rgba(255,255,255,.8); }
 .maplibregl-popup-tip { opacity: .8; }
@@ -254,7 +229,7 @@ dialog::backdrop { background: rgba(11,61,74,.45); }
 .maplibregl-ctrl-attrib { background: rgba(248,253,253,.75) !important; }
 dialog { background: rgba(248,253,253,.85); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-radius: 18px; border: 1px solid rgba(255,255,255,.8); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .panel, .story-card { background: rgba(244,250,250,.95); }
+  .panel { background: rgba(244,250,250,.95); }
 }
 
 /* ---- スマートフォン：帯は上に横向き、パネルは下から ---- */
@@ -275,7 +250,4 @@ dialog { background: rgba(248,253,253,.85); -webkit-backdrop-filter: blur(18px);
   [role="tabpanel"] { padding: 14px 18px 28px; }
   .lead { font-size: 17px; }
   .d-head h2 { font-size: 24px; }
-  .story-card { left: 10px; right: 54px; bottom: auto; top: 62px; width: auto; padding: 12px 14px 10px; border-radius: 0 14px 14px 0; }
-  .story-card h2 { font-size: 20px; margin: 4px 0; }
-  .story-card p { font-size: 13.5px; line-height: 1.75; }
 }

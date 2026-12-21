@@ -3,7 +3,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "v0.3.1";
+  const VERSION = "v0.3.2";
   const DATA_URL = "data/yokoze_springs_v0.2.0_MK.geojson";
   const SUMMARY_URL = "data/analysis_summary.json";
   const LAB = "https://raw.githubusercontent.com/furuhashilab/YOKOZEatlas2026/fa41c7803ca8c72c7f7dbe2ea220b131d0ceada3/data";
@@ -40,30 +40,12 @@
   const state = {
     features: [], byId: new Map(), pois: [], summary: null, lab: {},
     purpose: "all", query: "", sort: "rec", showOutside: false,
-    selected: null, story: -1, auto: false, autoTimer: null, visited: new Set(),
+    selected: null, touring: false, tourTimer: null, tourIndex: 0, visited: new Set(),
   };
   const VISITED_KEY = "yokoze-springs-visited";
   try { JSON.parse(localStorage.getItem(VISITED_KEY) || "[]").forEach((id) => state.visited.add(id)); } catch (e) { /* 保存できない環境では記録しない */ }
   const saveVisited = () => { try { localStorage.setItem(VISITED_KEY, JSON.stringify([...state.visited])); } catch (e) { /* 無視 */ } };
 
-  /* 湧き水の旅：文章は環境省の説明文と、このマップで測った値だけから書く */
-  const ID = (row) => `yokoze-spring-moe${String(row).padStart(3, "0")}`;
-  const STORY = [
-    { title: "武甲山のふもとへ", ids: [], cam: { center: [139.105, 35.965], zoom: 11.5, pitch: 70, bearing: 185 },
-      text: "横瀬町の南にそびえる武甲山。そのふもとと周りの谷に、地域の人が守ってきた湧き水が13か所あります。" },
-    { title: "秩父最古の清水", ids: [ID(10)], cam: { center: [139.0803, 35.9950], zoom: 15.6, pitch: 62, bearing: 30 },
-      text: "今宮神社の境内に湧く龍神水は、武甲山の伏流水が湧き出ている秩父最古の清水。毎年4月4日の水分神事では、この水が秩父神社に授けられます。" },
-    { title: "札所の寺をうるおす水", ids: [ID(17), ID(15)], cam: { center: [139.0762, 35.9762], zoom: 13.7, pitch: 60, bearing: -40 },
-      text: "札所12番野坂寺は東側の丘陵から、札所27番大渕寺は裏山から。湧き水を寺の水屋に引いて使っています。" },
-    { title: "横瀬川の谷へ", ids: [ID(93), ID(94)], cam: { center: [139.1068, 35.978], zoom: 14.5, pitch: 62, bearing: 150 },
-      text: "絹の染色に使われ、秩父銘仙へとつながった城谷沢の井。猿田彦神社の境内へ、裏山からパイプで引かれるお天狗様の湧水。どちらも横瀬川の流域にあります。" },
-    { title: "浦山川の奥", ids: [ID(13)], cam: { center: [139.0867, 35.9097], zoom: 14.6, pitch: 68, bearing: 210 },
-      text: "浦山の沢の奥から寺へ引かれる大日堂の水。寺の標高は約450m、浦山川のすぐそばにあります。" },
-    { title: "まだ場所が分からない湧き水", ids: [ID(92), ID(95), ID(12), ID(16), ID(18), ID(19), ID(14)], cam: { center: [139.112, 35.972], zoom: 11.6, pitch: 45, bearing: 0 },
-      text: "丸山の中腹の北の入湧水、武甲山麓の杉山山腹の生川延命水、高篠山の山頂近くの龍神社の水――。資料には地区名しかなく、正確な場所はまだ分かっていません。「?」の印がその地区です。" },
-    { title: "たずねてみよう", ids: [], cam: { center: [139.098, 35.962], zoom: 11.6, pitch: 50, bearing: -10 },
-      text: "近くまで行って見られる湧き水は10か所。行ったら「行った」を押して、スタンプを集めてみてください。", end: true },
-  ];
 
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -234,8 +216,7 @@
     renderTerrainStory();
     renderStamps();
     status(missing.length ? `研究室データの読み込みに失敗: ${missing.join(", ")}` : "");
-    if (location.hash) restoreFromHash();
-    else openStory(0, { intro: true });
+    restoreFromHash();
   });
   map.on("error", (e) => console.warn("map error", e?.error?.message || e));
 
@@ -369,7 +350,7 @@
       state.visited.has(p.feature_id) ? state.visited.delete(p.feature_id) : state.visited.add(p.feature_id);
       saveVisited(); renderStamps(); renderDetail(p);
     });
-    $("#backBtn").addEventListener("click", () => { clearSelection(); history.replaceState(null, "", location.pathname + location.search); });
+    $("#backBtn").addEventListener("click", () => { stopTour(); clearSelection(); history.replaceState(null, "", location.pathname + location.search); });
     if (prev) $("#prevBtn").addEventListener("click", () => selectFeature(prev.feature_id, { manual: true }));
     if (next) $("#nextBtn").addEventListener("click", () => selectFeature(next.feature_id, { manual: true }));
   }
@@ -379,7 +360,7 @@
     const f = state.byId.get(id);
     if (!f) return;
     const p = f.properties;
-    if (manual && state.story >= 0) closeStory();
+    if (manual && state.touring) stopTour();
     if (!inBuffer(p) && !state.showOutside) { state.showOutside = true; $("#showOutside").checked = true; renderChips(); applyFilters(); }
     state.selected = id;
     showTab("t-find");
@@ -431,66 +412,29 @@
     applyFilters();
   }
 
-  /* ---------- 湧き水の旅（URLは書き換えない） ---------- */
-  function openStory(i, { intro = false } = {}) {
-    state.story = Math.max(0, Math.min(STORY.length - 1, i));
-    const ch = STORY[state.story];
-    const card = $("#storyCard");
-    const steps = STORY.map((_, k) => `<i class="${k <= state.story ? "on" : ""}"></i>`).join("");
-    const names = ch.ids.map((id) => state.byId.get(id)?.properties).filter(Boolean);
-    card.innerHTML = `
-      <div class="story-step">${steps}<span>${state.story + 1} / ${STORY.length}</span></div>
-      <h2>${esc(ch.title)}</h2>
-      <p>${esc(ch.text)}</p>
-      ${names.length && names.every((p) => p.verified) ? `<div class="story-links">${names.map((p) => `<button type="button" data-id="${esc(p.feature_id)}">${esc(p.name)}をくわしく</button>`).join("")}</div>` : ""}
-      ${state.story === 1 ? '<p class="src-note">文：環境省「埼玉県の代表的な湧水」の説明をもとに作成</p>' : ""}
-      <div class="story-nav">
-        ${intro ? `<button type="button" class="primary" id="stNext">旅をはじめる</button><button type="button" id="stClose">自分でさがす</button>`
-          : `${state.story > 0 ? '<button type="button" id="stPrev">前へ</button>' : ""}
-             ${ch.end ? '<button type="button" class="primary" id="stGo">行ける湧き水を見る</button>' : '<button type="button" class="primary" id="stNext">次へ</button>'}
-             <button type="button" id="stAuto" aria-pressed="${state.auto}">${state.auto ? "自動を止める" : "自動で進む"}</button>
-             <span class="spacer"></span><button type="button" class="quiet" id="stClose" aria-label="旅を閉じる">閉じる</button>`}
-      </div>`;
-    card.hidden = false;
-    card.querySelector("#stNext")?.addEventListener("click", () => { stopAuto(); openStory(state.story + 1); });
-    card.querySelector("#stPrev")?.addEventListener("click", () => { stopAuto(); openStory(state.story - 1); });
-    card.querySelector("#stClose")?.addEventListener("click", closeStory);
-    card.querySelector("#stAuto")?.addEventListener("click", () => (state.auto ? stopAuto() : startAuto()));
-    card.querySelector("#stGo")?.addEventListener("click", () => {
-      closeStory(); state.purpose = "go"; renderChips(); applyFilters(); showTab("t-find");
-      if (window.innerWidth < 760) $("#panel").classList.remove("collapsed");
-    });
-    card.querySelectorAll(".story-links button").forEach((b) => b.addEventListener("click", () => selectFeature(b.dataset.id, { manual: true })));
-    if (label) { label.remove(); label = null; }
-    if (map.getLayer("springs-sel")) map.setFilter("springs-sel", ["in", ["get", "feature_id"], ["literal", ch.ids]]);
-    // 3D地形は重いので、旅は平面（陰影つき）で進める。3Dは利用者が選んだときだけ
-    const cam = map.getTerrain() ? ch.cam : { ...ch.cam, pitch: 0, bearing: 0 };
-    map.flyTo({ ...cam, duration: intro ? 0 : 3000, curve: 1.2, essential: true });
-    if (window.innerWidth < 760) { $("#panel").classList.add("collapsed"); setTimeout(fitPadding, 250); }
-  }
-  function closeStory() {
-    stopAuto();
-    state.story = -1;
-    $("#storyCard").hidden = true;
-    if (map.getLayer("springs-sel")) map.setFilter("springs-sel", ["==", ["get", "feature_id"], ""]);
-    $("#panel").classList.remove("collapsed");
-    setTimeout(fitPadding, 250);
-  }
-  function startAuto() {
-    state.auto = true;
-    const tick = () => {
-      if (!state.auto) return;
-      if (state.story >= STORY.length - 1) { stopAuto(); openStory(state.story); return; }
-      openStory(state.story + 1);
-      state.autoTimer = setTimeout(tick, 11000);
+  /* ---------- めぐる：表示中の湧き水を順に開く（URLは書き換えない） ---------- */
+  function startTour() {
+    const list = visibleFeatures();
+    if (!list.length) return;
+    state.touring = true;
+    const b = $("#tourBtn"); b.setAttribute("aria-pressed", "true"); b.textContent = "❚❚ 止める"; b.setAttribute("aria-label", "めぐるのを止める");
+    history.replaceState(null, "", location.pathname + location.search);
+    const step = () => {
+      if (!state.touring) return;
+      const f = list[state.tourIndex % list.length];
+      state.tourIndex += 1;
+      selectFeature(f.properties.feature_id, { manual: false });
+      $("#backBtn").insertAdjacentHTML("afterend", ' <button type="button" class="back" id="tourStop">❚❚ めぐるのを止める</button>');
+      $("#tourStop").addEventListener("click", stopTour);
+      state.tourTimer = setTimeout(step, 6000);
     };
-    openStory(state.story);
-    state.autoTimer = setTimeout(tick, 9000);
+    step();
   }
-  function stopAuto() {
-    state.auto = false;
-    clearTimeout(state.autoTimer);
-    const b = $("#stAuto"); if (b) { b.setAttribute("aria-pressed", "false"); b.textContent = "自動で進む"; }
+  function stopTour() {
+    state.touring = false;
+    clearTimeout(state.tourTimer);
+    const b = $("#tourBtn"); b.setAttribute("aria-pressed", "false"); b.textContent = "▶ めぐる"; b.setAttribute("aria-label", "表示中の湧き水を順にめぐる");
+    $("#tourStop")?.remove();
   }
 
   /* ---------- 地形で見る ---------- */
@@ -578,7 +522,7 @@
   $("#search").addEventListener("input", (e) => { state.query = e.target.value; applyFilters(); });
   $("#sortSel").addEventListener("change", (e) => { state.sort = e.target.value; applyFilters(); });
   $("#showOutside").addEventListener("change", (e) => { state.showOutside = e.target.checked; renderChips(); applyFilters(); });
-  $("#journeyBtn").addEventListener("click", () => openStory(0));
+  $("#tourBtn").addEventListener("click", () => (state.touring ? stopTour() : startTour()));
 
   const LAYER_GROUPS = {
     watershed: ["watershed-fill", "watershed-line"], rivers: ["rivers-glow", "rivers-river", "rivers-stream"], relief: ["relief"],
@@ -596,7 +540,7 @@
 
   $("#titleLink").addEventListener("click", (e) => {
     e.preventDefault();
-    closeStory();
+    stopTour();
     clearSelection();
     showTab("t-find");
     history.replaceState(null, "", location.pathname + location.search);
@@ -626,8 +570,7 @@
     setTimeout(() => { map.resize(); fitPadding(); }, 250);
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && state.story >= 0 && !dlg.open) { closeStory(); return; }
-    if (e.key === "Escape" && state.selected && !dlg.open) { clearSelection(); history.replaceState(null, "", location.pathname + location.search); }
+    if (e.key === "Escape" && state.selected && !dlg.open) { stopTour(); clearSelection(); history.replaceState(null, "", location.pathname + location.search); }
   });
   $("#version").textContent = VERSION;
 })();
