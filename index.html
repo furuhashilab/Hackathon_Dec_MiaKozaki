@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaisei+HarunoUmi:wght@400;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=0.3.2">
+<link rel="stylesheet" href="styles.css?v=0.3.3">
 </head>
 <body>
 <header class="band">
@@ -27,7 +27,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7 3.6 3.6 0 0 1 .1-2.7s.9-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg>
     </a>
     <a class="atlas" href="https://github.com/furuhashilab/YOKOZEatlas2026" target="_blank" rel="noopener">YOKOZE Atlas</a>
-    <span class="version" id="version">v0.3.0</span>
+    <span class="version" id="version">v0.3.1</span>
   </nav>
 </header>
 
@@ -77,7 +77,7 @@
         <li><label><input type="checkbox" data-layer="rivers" checked> <span class="sw sw-river"></span>川・沢（OSM）</label></li>
         <li><label><input type="checkbox" data-layer="relief"> <span class="sw sw-relief"></span>標高の色分け</label></li>
         <li><label><input type="checkbox" data-layer="hillshade" checked> <span class="sw sw-hill"></span>山の陰影</label></li>
-        <li><label><input type="checkbox" data-layer="terrain"> <span class="sw sw-3d"></span>3D地形</label></li>
+        <li><label><input type="checkbox" data-layer="terrain"> <span class="sw sw-3d"></span>3D地形（重くなります）</label></li>
         <li><label><input type="checkbox" data-layer="stations" checked> <span class="sw sw-st"></span>駅</label></li>
         <li><label><input type="checkbox" data-layer="town" checked> <span class="sw sw-town"></span>横瀬町の境界</label></li>
         <li><label><input type="checkbox" data-layer="buffer"> <span class="sw sw-buffer"></span>対象範囲（境界から3km）</label></li>
@@ -159,6 +159,6 @@
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/dist/pmtiles.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script>
-<script src="app.js?v=0.3.2"></script>
+<script src="app.js?v=0.3.3"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "v0.3.0";
+  const VERSION = "v0.3.1";
   const DATA_URL = "data/yokoze_springs_v0.2.0_MK.geojson";
   const SUMMARY_URL = "data/analysis_summary.json";
   const LAB = "https://raw.githubusercontent.com/furuhashilab/YOKOZEatlas2026/fa41c7803ca8c72c7f7dbe2ea220b131d0ceada3/data";
@@ -49,7 +49,7 @@
   /* 湧き水の旅：文章は環境省の説明文と、このマップで測った値だけから書く */
   const ID = (row) => `yokoze-spring-moe${String(row).padStart(3, "0")}`;
   const STORY = [
-    { title: "武甲山のふもとへ", ids: [], cam: { center: [139.103, 35.992], zoom: 12.2, pitch: 70, bearing: 185 },
+    { title: "武甲山のふもとへ", ids: [], cam: { center: [139.105, 35.965], zoom: 11.5, pitch: 70, bearing: 185 },
       text: "横瀬町の南にそびえる武甲山。そのふもとと周りの谷に、地域の人が守ってきた湧き水が13か所あります。" },
     { title: "秩父最古の清水", ids: [ID(10)], cam: { center: [139.0803, 35.9950], zoom: 15.6, pitch: 62, bearing: 30 },
       text: "今宮神社の境内に湧く龍神水は、武甲山の伏流水が湧き出ている秩父最古の清水。毎年4月4日の水分神事では、この水が秩父神社に授けられます。" },
@@ -152,16 +152,6 @@
     });
   }
 
-  // 「行ける」湧き水の波紋。動きを減らす設定のときは止める
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function ripple(now) {
-    if (map.getLayer("springs-pulse")) {
-      const t = (now % 2600) / 2600;
-      map.setPaintProperty("springs-pulse", "circle-radius", 9 + 26 * t);
-      map.setPaintProperty("springs-pulse", "circle-stroke-opacity", 0.7 * (1 - t));
-    }
-    requestAnimationFrame(ripple);
-  }
 
   map.on("load", async () => {
     status("湧き水を読み込み中…");
@@ -172,7 +162,6 @@
     map.addSource("relief", { type: "raster", tileSize: 256, maxzoom: 15, tiles: ["https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png"], attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル（色別標高図）</a>' });
     map.addLayer({ id: "relief", type: "raster", source: "relief", paint: { "raster-opacity": 0.5 }, layout: { visibility: "none" } }, before);
     map.addSource("dem", { type: "raster-dem", tiles: ["mapterhorn://{z}/{x}/{y}"], encoding: "terrarium", tileSize: 512, maxzoom: DEM_MAXZOOM, attribution: '<a href="https://mapterhorn.com/" target="_blank">Mapterhorn</a>' });
-    if (!location.hash) { map.setTerrain({ source: "dem", exaggeration: 1.4 }); document.querySelector('[data-layer="terrain"]').checked = true; }
     map.addLayer({ id: "hillshade", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": 0.55, "hillshade-shadow-color": "#56635f", "hillshade-highlight-color": "#fbfbf8", "hillshade-accent-color": "#7d8a84" } }, before);
 
     const omt = Object.entries(map.getStyle().sources).find(([, s]) => s.type === "vector")?.[0];
@@ -219,7 +208,7 @@
     map.addLayer({ id: "springs-glow", type: "circle", source: "springs", filter: ["==", ["get", "verified"], true], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 16, 15, 26], "circle-color": "#7fe0e6", "circle-opacity": 0.45, "circle-blur": 1 } });
     map.addLayer({ id: "springs-sel", type: "circle", source: "springs", filter: ["==", ["get", "feature_id"], ""], paint: { "circle-radius": 24, "circle-color": "rgba(8,151,166,.12)", "circle-stroke-color": "#1d2b2d", "circle-stroke-width": 1.5 } });
     // 波紋：外側の2本の輪＋芯。「行ける」湧き水だけ外へ広がる輪が動く
-    map.addLayer({ id: "springs-pulse", type: "circle", source: "springs", filter: ["all", ver, ["==", ["get", "visit_category"], "行ける"]], paint: { "circle-radius": 7, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 1.4, "circle-stroke-opacity": 0.5 } });
+    map.addLayer({ id: "springs-pulse", type: "circle", source: "springs", filter: ["all", ver, ["==", ["get", "visit_category"], "行ける"]], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 17, 15, 25], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 1, "circle-stroke-opacity": 0.25 } });
     map.addLayer({ id: "springs-ring2", type: "circle", source: "springs", filter: ver, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 12, 15, 18], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 1, "circle-stroke-opacity": 0.45 } });
     map.addLayer({ id: "springs-ring1", type: "circle", source: "springs", filter: ver, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 8, 15, 12], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 1.6, "circle-stroke-opacity": 0.8 } });
     map.addLayer({ id: "springs-core", type: "circle", source: "springs", filter: ver, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 4, 15, 6], "circle-color": ["get", "color"], "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2 } });
@@ -233,7 +222,7 @@
       paint: { "text-color": ["case", ["get", "verified"], "#0b3d4a", "#8a4f20"], "text-halo-color": "#f7f8f6", "text-halo-width": 1.8 },
     });
     map.addLayer({ id: "springs-got", type: "circle", source: "springs", filter: ["in", ["get", "feature_id"], ["literal", []]], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 7, 15, 11], "circle-color": "#c9a227", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } }, "springs");
-    if (!calm) requestAnimationFrame(ripple);
+
     ["springs", "springs-core", "springs-ring1"].forEach((id) => map.on("click", id, (e) => selectFeature(e.features[0].properties.feature_id, { manual: true })));
     ["springs", "springs-core", "springs-ring1"].forEach((id) => {
       map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -474,8 +463,9 @@
     card.querySelectorAll(".story-links button").forEach((b) => b.addEventListener("click", () => selectFeature(b.dataset.id, { manual: true })));
     if (label) { label.remove(); label = null; }
     if (map.getLayer("springs-sel")) map.setFilter("springs-sel", ["in", ["get", "feature_id"], ["literal", ch.ids]]);
-    if (!map.getTerrain()) { map.setTerrain({ source: "dem", exaggeration: 1.4 }); document.querySelector('[data-layer="terrain"]').checked = true; }
-    map.flyTo({ ...ch.cam, duration: intro ? 0 : 4200, curve: 1.2, essential: true });
+    // 3D地形は重いので、旅は平面（陰影つき）で進める。3Dは利用者が選んだときだけ
+    const cam = map.getTerrain() ? ch.cam : { ...ch.cam, pitch: 0, bearing: 0 };
+    map.flyTo({ ...cam, duration: intro ? 0 : 3000, curve: 1.2, essential: true });
     if (window.innerWidth < 760) { $("#panel").classList.add("collapsed"); setTimeout(fitPadding, 250); }
   }
   function closeStory() {
