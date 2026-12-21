@@ -115,6 +115,9 @@
         else if (sl === "water" && l.type === "fill") map.setPaintProperty(l.id, "fill-color", "#c6dfe3");
         else if ((sl === "landcover" || sl === "park") && l.type === "fill") map.setPaintProperty(l.id, "fill-color", "#dbe3d6");
         else if (sl === "waterway" && l.type === "line") map.setPaintProperty(l.id, "line-color", "#9fc6d6");
+        // ローマ字表記（例：NAKAMURAMACHI）を出さず、日本語の名前だけにする
+        if (l.type === "symbol" && l.layout && l.layout["text-field"] && ["place", "poi", "water_name", "transportation_name", "mountain_peak", "aerodrome_label"].includes(sl))
+          map.setLayoutProperty(l.id, "text-field", ["coalesce", ["get", "name:ja"], ["get", "name"]]);
       } catch (e) { /* 一部のレイヤーは色の指定方法が異なるため無視 */ }
     });
   }
@@ -363,7 +366,7 @@
     if (label) label.remove();
     label = new maplibregl.Popup({ offset: [0, -18], closeButton: false, closeOnClick: false, focusAfterOpen: false })
       .setLngLat(f.geometry.coordinates).setText(p.verified ? p.name : `${p.name}（このあたり）`).addTo(map);
-    const z = p.verified ? 14.6 : 12.6;
+    const z = p.verified ? 14.2 : 12.6;
     map.flyTo({ center: f.geometry.coordinates, zoom: z, speed: 0.9, essential: true });
     if (manual) history.replaceState(null, "", `#${id}`);
   }
