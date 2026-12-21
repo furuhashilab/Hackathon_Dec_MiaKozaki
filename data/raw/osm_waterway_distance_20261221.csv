@@ -1,0 +1,7 @@
+moe_row,nearest_waterway_m,nearest_waterway_osm,nearest_waterway_class,nearest_waterway_name,nearest_river_m,nearest_river_osm,nearest_river_name,osm_timestamp,overpass_query
+10,822.2,way/1551236790,stream,,919.3,way/90423976,荒川,2026-12-21T14:41:21Z,"way[""waterway""~""^(river|stream)$""](35.90,139.05,36.04,139.21);out geom;"
+13,22.7,way/90420389,river,浦山川,22.7,way/90420389,浦山川,2026-12-21T14:41:21Z,"way[""waterway""~""^(river|stream)$""](35.90,139.05,36.04,139.21);out geom;"
+15,479.9,way/597939613,stream,,733.9,way/90412565,浦山川,2026-12-21T14:41:21Z,"way[""waterway""~""^(river|stream)$""](35.90,139.05,36.04,139.21);out geom;"
+17,588.4,way/90414767,stream,押堀川,1564.0,way/90425125,荒川,2026-12-21T14:41:21Z,"way[""waterway""~""^(river|stream)$""](35.90,139.05,36.04,139.21);out geom;"
+93,14.9,way/90431426,stream,城谷沢,132.8,way/90412609,生川,2026-12-21T14:41:21Z,"way[""waterway""~""^(river|stream)$""](35.90,139.05,36.04,139.21);out geom;"
+94,198.6,way/90419688,river,横瀬川,198.6,way/90419688,横瀬川,2026-12-21T14:41:21Z,"way[""waterway""~""^(river|stream)$""](35.90,139.05,36.04,139.21);out geom;"

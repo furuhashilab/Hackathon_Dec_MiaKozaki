@@ -1,0 +1,17 @@
+Copyright (c) 2026 MiaKozaki, Furuhashi Laboratory (YOKOZE Atlas 2026 Hackathon)
+
+This work (source code and the published data files in data/) is licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+  Summary: https://creativecommons.org/licenses/by/4.0/
+  Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Third-party data and libraries are NOT covered by this license and remain under
+their original terms. See README.md ("データ出典") and data/README.md for details:
+
+- 環境省ホームページ「埼玉県の代表的な湧水」: 公共データ利用規約（第1.0版）PDL1.0
+  (this dataset is created by processing that content)
+- OpenStreetMap data: © OpenStreetMap contributors, ODbL 1.0
+- 国土地理院 API / 地理院タイル: 国土地理院コンテンツ利用規約
+- 国土数値情報（流域界 W12）: 国土数値情報ダウンロードサイト利用規約 (not redistributed here)
+- MapLibre GL JS, PMTiles: BSD-3-Clause; Turf.js: MIT (loaded from CDN, not bundled)

@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""
+横瀬町周辺 湧水データセットの構築（再現用スクリプト）
+
+入力（data/raw/ 以下。取得手順は scripts/fetch_external.py と data/README.md を参照）
+  - moe_saitama_springs_candidates_20261221.json  環境省「埼玉県の代表的な湧水」の該当行
+  - coordinate_evidence_20261221.csv              座標の根拠（GSI住所検索 / OSM施設照合）
+  - gsi_elevation_20261221.csv                    検証済み地点の標高（国土地理院 標高API）
+  - osm_waterway_distance_20261221.csv            検証済み地点から最寄り水路までの距離（OSM）
+参照（研究室リポジトリ YOKOZEatlas2026 の固定コミットから取得し .cache/lab/ に保存）
+  - YokozeTownBoundary_OSM_3kmBuffer.geojson      横瀬町行政界3kmバッファ（対象範囲）
+  - YOKOZEriverWatershed.geojson                  横瀬川流域界（国土数値情報W12由来）
+
+出力（data/ 以下）
+  - yokoze_springs_v0.1.0_MK.geojson / .csv / .xlsx
+  - analysis_summary.json
+
+使い方:  python3 scripts/build_dataset.py
+依存:    shapely, openpyxl
+"""
+import csv
+import json
+import math
+import statistics
+import sys
+import urllib.request
+from pathlib import Path
+
+from shapely.geometry import Point, shape
+
+ROOT = Path(__file__).resolve().parents[1]
+RAW = ROOT / "data" / "raw"
+OUT = ROOT / "data"
+CACHE = ROOT / ".cache" / "lab"
+VERSION = "v0.1.0"
+STEM = f"yokoze_springs_{VERSION}_MK"
+
+LAB_COMMIT = "fa41c7803ca8c72c7f7dbe2ea220b131d0ceada3"
+LAB_RAW = f"https://raw.githubusercontent.com/furuhashilab/YOKOZEatlas2026/{LAB_COMMIT}/data"
+LAB_FILES = {
+    "buffer": ("ysdi/Boudary/3kmBuffer/YokozeTownBoundary_OSM_3kmBuffer.geojson", "YokozeTownBoundary_OSM_3kmBuffer.geojson"),
+    "watershed": ("morigawa/watershed/YOKOZEriverWatershed.geojson", "YOKOZEriverWatershed.geojson"),
+}
+
+SOURCE_NAME = "環境省 湧水保全ポータルサイト「埼玉県の代表的な湧水」"
+SOURCE_URL = "https://www.env.go.jp/water/yusui/result/sub2/saitama.html"
+
+RANKS = {
+    "A": ("検証済み（独立2資料が50m以内で一致）", "〜50m"),
+    "B": ("検証済み（施設・番地に同定、単一資料または資料間差>50m）", "〜250m（導水先の場合は湧出点と異なる）"),
+    "C": ("推定（大字・集落の代表点）", "数百m〜数km"),
+    "D": ("推定（市町村の代表点）", "数km"),
+    "X": ("座標不明（住所検索で特定できず）", "—"),
+}
+
+
+def load_lab(key):
+    rel, name = LAB_FILES[key]
+    path = CACHE / name
+    if not path.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        url = f"{LAB_RAW}/{rel}"
+        print(f"download {url}", file=sys.stderr)
+        urllib.request.urlretrieve(url, path)
+    gj = json.loads(path.read_text(encoding="utf-8"))
+    return shape(gj["features"][0]["geometry"])
+
+
+def haversine_m(lon1, lat1, lon2, lat2):
+    r = 6371008.8
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def read_csv(path):
+    with open(path, encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def rank_of(primary, alts):
+    level = primary["matched_level"]
+    if level == "不一致":
+        return "X", None
+    lon, lat = float(primary["lon"]), float(primary["lat"])
+    best, nearest = None, None  # best: 施設・番地レベルの別資料との距離 / nearest: 全別資料との最短距離
+    for a in alts:
+        if not a["lon"]:
+            continue
+        d = haversine_m(lon, lat, float(a["lon"]), float(a["lat"]))
+        nearest = d if nearest is None else min(nearest, d)
+        if a["matched_level"] in ("施設", "番地") and (best is None or d < best):
+            best = d
+    if level in ("施設", "番地"):
+        return ("A" if best is not None and best <= 50 else "B"), nearest
+    if level in ("集落", "大字・町"):
+        return "C", nearest
+    return "D", nearest
+
+
+def main():
+    moe = json.loads((RAW / "moe_saitama_springs_candidates_20261221.json").read_text(encoding="utf-8"))
+    ev = read_csv(RAW / "coordinate_evidence_20261221.csv")
+    elev = {r["moe_row"]: r for r in read_csv(RAW / "gsi_elevation_20261221.csv")}
+    wdist = {r["moe_row"]: r for r in read_csv(RAW / "osm_waterway_distance_20261221.csv")}
+    buffer_poly = load_lab("buffer")
+    ws_poly = load_lab("watershed")
+
+    records = []
+    for row in moe["rows"]:
+        key = str(row["row"])
+        prim = [e for e in ev if e["moe_row"] == key and e["role"] in ("primary", "none")][0]
+        alts = [e for e in ev if e["moe_row"] == key and e["role"] == "alt"]
+        rank, alt_d = rank_of(prim, alts)
+        verified = rank in ("A", "B")
+        has_xy = rank != "X"
+        lon = float(prim["lon"]) if has_xy else None
+        lat = float(prim["lat"]) if has_xy else None
+
+        in_buffer, in_ws = "", ""
+        if has_xy:
+            pt = Point(lon, lat)
+            ib, iw = buffer_poly.covers(pt), ws_poly.covers(pt)
+            in_buffer = ("内" if ib else "外") + ("" if verified else "（代表点による参考判定）")
+            in_ws = ("内" if iw else "外") if verified else "判定不能（推定座標）"
+        else:
+            in_buffer, in_ws = "判定不能（座標なし）", "判定不能（座標なし）"
+
+        e, w = elev.get(key), wdist.get(key)
+        rec = {
+            "feature_id": f"yokoze-spring-moe{int(key):03d}",
+            "moe_row": int(key),
+            "name": row["名称"],
+            "kana": row["ふりがな"],
+            "municipality": row["市区町村名"],
+            "address": row["所在地"],
+            "description": row["概要等"],
+            "access": row["アクセス"],
+            "conservation": row["湧水保全活動"],
+            "lon": lon,
+            "lat": lat,
+            "coord_method": prim["method"],
+            "coord_ref": prim["ref"],
+            "coord_level": prim["matched_level"],
+            "coord_note": prim["note"],
+            "alt_coord_refs": " / ".join(a["ref"] for a in alts),
+            "alt_coord_distance_m": round(alt_d, 1) if alt_d is not None else None,
+            "accuracy_rank": rank,
+            "accuracy_label": RANKS[rank][0],
+            "est_error": RANKS[rank][1],
+            "verified": verified,
+            "in_buffer": in_buffer,
+            "in_watershed": in_ws,
+            # 標高・河川距離は検証済み地点のみ（推定座標は分析から除外）
+            "elevation_m": float(e["elevation_m"]) if (verified and e) else None,
+            "elevation_source": f"国土地理院 標高API（{e['hsrc']}）" if (verified and e) else "",
+            "nearest_waterway_m": float(w["nearest_waterway_m"]) if (verified and w) else None,
+            "nearest_waterway": (w["nearest_waterway_name"] or f"名称なし（{w['nearest_waterway_class']}）") if (verified and w) else "",
+            "nearest_waterway_osm": w["nearest_waterway_osm"] if (verified and w) else "",
+            "nearest_river_m": float(w["nearest_river_m"]) if (verified and w) else None,
+            "nearest_river": w["nearest_river_name"] if (verified and w) else "",
+            "analysis_note": "" if verified else ("座標不明のため分析から除外" if rank == "X" else "推定座標のため標高・距離分析から除外"),
+            "source": SOURCE_NAME,
+            "source_url": SOURCE_URL,
+            "source_retrieved": moe["retrieved_at"],
+        }
+        if verified and (e is None or w is None):
+            raise SystemExit(f"検証済み地点 row{key} の標高/距離データがありません")
+        records.append(rec)
+
+    # 同一座標の重複検出
+    groups = {}
+    for r in records:
+        if r["lon"] is not None:
+            groups.setdefault((round(r["lon"], 6), round(r["lat"], 6)), []).append(r["feature_id"])
+    for r in records:
+        g = groups.get((round(r["lon"], 6), round(r["lat"], 6))) if r["lon"] is not None else None
+        r["same_coord_ids"] = " ".join(x for x in g if x != r["feature_id"]) if g and len(g) > 1 else ""
+
+    # ---- 出力 ----
+    fields = list(records[0].keys())
+    with open(OUT / f"{STEM}.csv", "w", encoding="utf-8-sig", newline="") as f:
+        wr = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
+        wr.writeheader()
+        for r in records:
+            wr.writerow({k: ("" if v is None else v) for k, v in r.items()})
+
+    feats = []
+    for r in records:
+        if r["lon"] is None:
+            continue  # 座標不明はGeoJSONに含めない（CSVには含む）
+        props = {k: v for k, v in r.items() if k not in ("lon", "lat")}
+        feats.append({"type": "Feature", "id": r["feature_id"], "properties": props,
+                      "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]}})
+    gj = {"type": "FeatureCollection",
+          "name": STEM,
+          "metadata": {"version": VERSION, "license": "CC BY 4.0（出典表示: 環境省ホームページ（PDL1.0）を加工して作成、座標は国土地理院住所検索API・© OpenStreetMap contributors を参照）",
+                       "generated_by": "scripts/build_dataset.py"},
+          "features": feats}
+    (OUT / f"{STEM}.geojson").write_text(json.dumps(gj, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    # ---- 集計 ----
+    study = [r for r in records if r["in_buffer"].startswith("内")]
+    ver = [r for r in study if r["verified"]]
+    est = [r for r in study if not r["verified"]]
+    elevs = [r["elevation_m"] for r in ver]
+
+    def stats(v):
+        if not v:
+            return None
+        return {"n": len(v), "mean": round(statistics.mean(v), 1), "median": round(statistics.median(v), 1),
+                "sd": round(statistics.stdev(v), 1) if len(v) > 1 else None, "min": min(v), "max": max(v)}
+
+    summary = {
+        "version": VERSION,
+        "candidates_total": len(records),
+        "study_area": "横瀬町行政界3kmバッファ（YOKOZEatlas2026 " + LAB_COMMIT[:7] + "）",
+        "in_buffer_total": len(study),
+        "in_buffer_verified": len(ver),
+        "in_buffer_estimated": len(est),
+        "rank_counts_in_buffer": {k: sum(1 for r in study if r["accuracy_rank"] == k) for k in "ABCDX"},
+        "watershed_verified": {"inside": sum(1 for r in ver if r["in_watershed"] == "内"),
+                               "outside": sum(1 for r in ver if r["in_watershed"] == "外")},
+        "watershed_estimated_undetermined": len(est),
+        "watershed_estimated_reference": {
+            "inside": sum(1 for r in est if Point(r["lon"], r["lat"]).within(ws_poly)),
+            "outside": sum(1 for r in est if not Point(r["lon"], r["lat"]).within(ws_poly)),
+            "note": "推定座標（代表点）による参考値。分析結果としては扱わない"},
+        "elevation_verified": stats(elevs),
+        "elevation_by_watershed": {
+            "inside": stats([r["elevation_m"] for r in ver if r["in_watershed"] == "内"]),
+            "outside": stats([r["elevation_m"] for r in ver if r["in_watershed"] == "外"])},
+        "nearest_waterway_verified": stats([r["nearest_waterway_m"] for r in ver]),
+        "nearest_river_verified": stats([r["nearest_river_m"] for r in ver]),
+        "duplicate_coordinate_groups": [g for g in groups.values() if len(g) > 1],
+        "points": [{k: r[k] for k in ("feature_id", "name", "accuracy_rank", "verified", "in_watershed",
+                                       "elevation_m", "nearest_waterway_m", "nearest_waterway",
+                                       "nearest_river_m", "nearest_river")} for r in study],
+    }
+    (OUT / "analysis_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    # ---- XLSX（統合確認用） ----
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "公開データ"
+    ws.append(fields)
+    for r in records:
+        ws.append([r[k] for k in fields])
+    ws2 = wb.create_sheet("原本_環境省")
+    hdr = list(moe["rows"][0].keys())
+    ws2.append(hdr)
+    for row in moe["rows"]:
+        ws2.append([row[h] for h in hdr])
+    ws3 = wb.create_sheet("座標根拠")
+    ev_fields = list(ev[0].keys())
+    ws3.append(ev_fields)
+    for e_ in ev:
+        ws3.append([e_[k] for k in ev_fields])
+    ws4 = wb.create_sheet("精度ランク")
+    ws4.append(["rank", "label", "est_error"])
+    for k, (lab, err) in RANKS.items():
+        ws4.append([k, lab, err])
+    wb.save(OUT / f"{STEM}.xlsx")
+
+    print(json.dumps({k: summary[k] for k in ("in_buffer_total", "in_buffer_verified", "rank_counts_in_buffer",
+                                               "watershed_verified", "elevation_verified",
+                                               "nearest_waterway_verified", "duplicate_coordinate_groups")},
+                     ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__":
+    main()

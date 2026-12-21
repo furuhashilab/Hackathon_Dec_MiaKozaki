@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>横瀬 湧水マップ</title>
+  <rect width="64" height="64" rx="14" fill="#0f5c6e"/>
+  <path d="M6 46 L22 26 L31 36 L40 22 L58 46 Z" fill="#3f9a6b"/>
+  <path d="M32 12 C32 12 22 26 22 32 a10 10 0 0 0 20 0 C42 26 32 12 32 12 Z" fill="#7fd3e6" stroke="#ffffff" stroke-width="2.5"/>
+  <path d="M6 52 Q18 46 32 52 T58 52" fill="none" stroke="#7fd3e6" stroke-width="3" stroke-linecap="round"/>
+</svg>

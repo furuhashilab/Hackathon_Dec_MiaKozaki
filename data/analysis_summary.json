@@ -1,0 +1,236 @@
+{
+ "version": "v0.1.0",
+ "candidates_total": 22,
+ "study_area": "横瀬町行政界3kmバッファ（YOKOZEatlas2026 fa41c78）",
+ "in_buffer_total": 13,
+ "in_buffer_verified": 6,
+ "in_buffer_estimated": 7,
+ "rank_counts_in_buffer": {
+  "A": 1,
+  "B": 5,
+  "C": 6,
+  "D": 1,
+  "X": 0
+ },
+ "watershed_verified": {
+  "inside": 2,
+  "outside": 4
+ },
+ "watershed_estimated_undetermined": 7,
+ "watershed_estimated_reference": {
+  "inside": 3,
+  "outside": 4,
+  "note": "推定座標（代表点）による参考値。分析結果としては扱わない"
+ },
+ "elevation_verified": {
+  "n": 6,
+  "mean": 288.8,
+  "median": 265.7,
+  "sd": 82.7,
+  "min": 224.8,
+  "max": 453.5
+ },
+ "elevation_by_watershed": {
+  "inside": {
+   "n": 2,
+   "mean": 269.1,
+   "median": 269.1,
+   "sd": 9.6,
+   "min": 262.3,
+   "max": 275.9
+  },
+  "outside": {
+   "n": 4,
+   "mean": 298.6,
+   "median": 258.1,
+   "sd": 104.8,
+   "min": 224.8,
+   "max": 453.5
+  }
+ },
+ "nearest_waterway_verified": {
+  "n": 6,
+  "mean": 354.4,
+  "median": 339.2,
+  "sd": 328.3,
+  "min": 14.9,
+  "max": 822.2
+ },
+ "nearest_river_verified": {
+  "n": 6,
+  "mean": 595.2,
+  "median": 466.2,
+  "sd": 593.6,
+  "min": 22.7,
+  "max": 1564.0
+ },
+ "duplicate_coordinate_groups": [
+  [
+   "yokoze-spring-moe018",
+   "yokoze-spring-moe019"
+  ],
+  [
+   "yokoze-spring-moe024",
+   "yokoze-spring-moe026",
+   "yokoze-spring-moe027"
+  ]
+ ],
+ "points": [
+  {
+   "feature_id": "yokoze-spring-moe010",
+   "name": "龍神水",
+   "accuracy_rank": "B",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 224.8,
+   "nearest_waterway_m": 822.2,
+   "nearest_waterway": "名称なし（stream）",
+   "nearest_river_m": 919.3,
+   "nearest_river": "荒川"
+  },
+  {
+   "feature_id": "yokoze-spring-moe012",
+   "name": "龍神社の水",
+   "accuracy_rank": "C",
+   "verified": false,
+   "in_watershed": "判定不能（推定座標）",
+   "elevation_m": null,
+   "nearest_waterway_m": null,
+   "nearest_waterway": "",
+   "nearest_river_m": null,
+   "nearest_river": ""
+  },
+  {
+   "feature_id": "yokoze-spring-moe013",
+   "name": "大日堂の水",
+   "accuracy_rank": "B",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 453.5,
+   "nearest_waterway_m": 22.7,
+   "nearest_waterway": "浦山川",
+   "nearest_river_m": 22.7,
+   "nearest_river": "浦山川"
+  },
+  {
+   "feature_id": "yokoze-spring-moe014",
+   "name": "冠岩の清水",
+   "accuracy_rank": "C",
+   "verified": false,
+   "in_watershed": "判定不能（推定座標）",
+   "elevation_m": null,
+   "nearest_waterway_m": null,
+   "nearest_waterway": "",
+   "nearest_river_m": null,
+   "nearest_river": ""
+  },
+  {
+   "feature_id": "yokoze-spring-moe015",
+   "name": "延命水",
+   "accuracy_rank": "B",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 269.1,
+   "nearest_waterway_m": 479.9,
+   "nearest_waterway": "名称なし（stream）",
+   "nearest_river_m": 733.9,
+   "nearest_river": "浦山川"
+  },
+  {
+   "feature_id": "yokoze-spring-moe016",
+   "name": "知知夫滝坂水神社の清水",
+   "accuracy_rank": "C",
+   "verified": false,
+   "in_watershed": "判定不能（推定座標）",
+   "elevation_m": null,
+   "nearest_waterway_m": null,
+   "nearest_waterway": "",
+   "nearest_river_m": null,
+   "nearest_river": ""
+  },
+  {
+   "feature_id": "yokoze-spring-moe017",
+   "name": "札所12番野坂寺の水",
+   "accuracy_rank": "A",
+   "verified": true,
+   "in_watershed": "外",
+   "elevation_m": 247.2,
+   "nearest_waterway_m": 588.4,
+   "nearest_waterway": "押堀川",
+   "nearest_river_m": 1564.0,
+   "nearest_river": "荒川"
+  },
+  {
+   "feature_id": "yokoze-spring-moe018",
+   "name": "妙見七つ井戸",
+   "accuracy_rank": "C",
+   "verified": false,
+   "in_watershed": "判定不能（推定座標）",
+   "elevation_m": null,
+   "nearest_waterway_m": null,
+   "nearest_waterway": "",
+   "nearest_river_m": null,
+   "nearest_river": ""
+  },
+  {
+   "feature_id": "yokoze-spring-moe019",
+   "name": "虚空蔵寺の水",
+   "accuracy_rank": "C",
+   "verified": false,
+   "in_watershed": "判定不能（推定座標）",
+   "elevation_m": null,
+   "nearest_waterway_m": null,
+   "nearest_waterway": "",
+   "nearest_river_m": null,
+   "nearest_river": ""
+  },
+  {
+   "feature_id": "yokoze-spring-moe092",
+   "name": "北の入湧水",
+   "accuracy_rank": "C",
+   "verified": false,
+   "in_watershed": "判定不能（推定座標）",
+   "elevation_m": null,
+   "nearest_waterway_m": null,
+   "nearest_waterway": "",
+   "nearest_river_m": null,
+   "nearest_river": ""
+  },
+  {
+   "feature_id": "yokoze-spring-moe093",
+   "name": "城谷沢の井",
+   "accuracy_rank": "B",
+   "verified": true,
+   "in_watershed": "内",
+   "elevation_m": 262.3,
+   "nearest_waterway_m": 14.9,
+   "nearest_waterway": "城谷沢",
+   "nearest_river_m": 132.8,
+   "nearest_river": "生川"
+  },
+  {
+   "feature_id": "yokoze-spring-moe094",
+   "name": "お天狗様の湧水",
+   "accuracy_rank": "B",
+   "verified": true,
+   "in_watershed": "内",
+   "elevation_m": 275.9,
+   "nearest_waterway_m": 198.6,
+   "nearest_waterway": "横瀬川",
+   "nearest_river_m": 198.6,
+   "nearest_river": "横瀬川"
+  },
+  {
+   "feature_id": "yokoze-spring-moe095",
+   "name": "生川延命水",
+   "accuracy_rank": "D",
+   "verified": false,
+   "in_watershed": "判定不能（推定座標）",
+   "elevation_m": null,
+   "nearest_waterway_m": null,
+   "nearest_waterway": "",
+   "nearest_river_m": null,
+   "nearest_river": ""
+  }
+ ]
+}
