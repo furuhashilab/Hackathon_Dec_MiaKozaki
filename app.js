@@ -514,7 +514,7 @@
         <p>場所がはっきりしている <b class="n">${ver.length}</b> か所の湧き水を、標高と川からの距離で並べました。<span style="color:#5d7a52">●</span>は横瀬川の流域、<span style="color:#0897a6">●</span>は流域の外（荒川・浦山川側）です。点を押すとその湧き水を開きます。</p>
         ${scatterSVG(ver)}
         <p>横瀬川の流域にあるのは <b>${inside.map((p) => esc(p.name)).join("</b> と <b>")}</b>。標高${Math.min(...insideElev)}〜${Math.max(...insideElev)}mで、どれも沢や川から200m以内にあります。</p>
-        <p>いちばん高いのは <b>${esc(high.name)}</b>（${Math.round(high.elevation_m)}m）で、${esc(high.nearest_river)}のほとりにあります。秩父の市街地の湧き水（龍神水・野坂寺の水・妙見七つ井戸など）は、荒川から1km前後離れた段丘の上にあります。</p>
+        <p>いちばん高いのは <b>${esc(high.name)}</b>（${Math.round(high.elevation_m)}m）で、${esc(high.nearest_river)}のほとりにあります。秩父の市街地の湧き水（龍神水・野坂寺の水・妙見七つ井戸など）は、荒川から0.3〜1.6kmほど離れたところにあります。</p>
         <p class="note">標高は国土地理院の標高API（寺社・番地の位置の値）。川はOpenStreetMapに描かれた川・沢で、街なかの小さな水路や暗渠は入っていないことがあります。場所が未確認の ${est.length} か所（${est.map((p) => esc(p.name)).join("、")}）は、正確な位置が分からないためこの図に入れていません。</p>
       </div>`;
     $("#terrainStory").querySelectorAll(".pt").forEach((g) => {
