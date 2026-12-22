@@ -86,8 +86,10 @@ def visit_category(row):
 
 
 def place_text(rank, prim):
-    if rank in ("A", "B"):
-        return "地図の位置は施設・番地の位置（ほぼ正確）"
+    if rank == "A":
+        return "地図の位置は2つの資料で確かめた施設・番地の位置（ほぼ正確）"
+    if rank == "B":
+        return "地図の位置は寺社・番地の位置（湧き出しているところとは数十〜数百mずれることがあります）"
     if prim["method"] == "OSM地名照合":  # 集落（place）に同定した場合
         area = prim["ref"].split(" ", 1)[1].split("（")[0] + "集落"
     else:

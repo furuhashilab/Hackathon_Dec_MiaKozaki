@@ -87,10 +87,10 @@
     <!-- たずねる前に -->
     <section role="tabpanel" id="tab-before" aria-labelledby="t-before" hidden>
       <h3>このマップの湧き水について</h3>
-      <p>環境省がまとめた「埼玉県の代表的な湧水」と、埼玉県の湧水地調査で記録された湧き水のうち、横瀬町とその周り（町の境界から3km以内）にあるものです。多くは寺社の境内や山すそ、段丘の斜面にあり、地域の人が守ってきた水です。</p>
+      <p>環境省がまとめた「埼玉県の代表的な湧水」と、埼玉県の湧水地調査で記録された湧き水のうち、横瀬町とその周り（町の境界から3km以内）にあるものです。寺社の境内や山すそ、街なかの一段高い土地（河岸段丘）の上などにあり、地域の人が守ってきた水です。</p>
       <h3>行く前に知っておきたいこと</h3>
       <ul class="tips">
-        <li><b>飲めるかどうかは確認されていません。</b>環境省の資料に水質の記載はありません。飲む場合は現地の案内に従い、自己判断でお願いします。</li>
+        <li><b>飲めるかどうかは確認されていません。</b>環境省の資料にも県の調査にも、飲めるかどうかの判定はありません（県の調査のpHなどは、飲めるかどうかを示す値ではありません）。飲む場合は現地の案内に従い、自己判断でお願いします。</li>
         <li><b>寺社の境内では参拝の方や管理者の迷惑にならないように。</b>汲むときは量を控えめに、静かに。</li>
         <li><b>「立入できない」「見るだけ」の場所には近づかないでください。</b>私有地や危険な場所の場合があります。</li>
         <li><b>山の湧水は登山の装備で。</b>道や天候の情報は事前に確かめてください。</li>
@@ -98,10 +98,11 @@
       </ul>
       <h3>アクセスの表示</h3>
       <dl class="legend-dl">
-        <dt><span class="drop d-go"></span>近くまで行ける</dt><dd>環境省の区分「◎ 可（目視、近接）」</dd>
+        <dt><span class="drop d-go"></span>近くまで行ける</dt><dd>環境省の区分「☆ 可（目視、近接、触れる）」「◎ 可（目視、近接）」</dd>
         <dt><span class="drop d-see"></span>見るだけ</dt><dd>「○ 可（目視のみ）」</dd>
         <dt><span class="drop d-no"></span>立入できない</dt><dd>「× 不可」</dd>
         <dt><span class="drop d-dry"></span>枯渇</dt><dd>資料に「枯渇している」と記載</dd>
+        <dt><span class="drop d-no"></span>アクセス不明</dt><dd>県の調査だけにある湧き水で、見学できるかどうか資料に書かれていない</dd>
         <dt><span class="ring"></span>場所が未確認</dt><dd>資料が地区名までしかなく、正確な場所が分かっていない湧き水。地図では白い「?」の水滴（地区の代表点）で示し、選ぶと目安の範囲を点線の円で表示します。</dd>
       </dl>
     </section>
@@ -122,7 +123,7 @@
         <dt>C</dt><dd>大字・集落の代表点（推定）</dd>
         <dt>D</dt><dd>町の代表点（推定）</dd>
       </dl>
-      <p class="note">環境省の表には緯度経度がないため、国土地理院の住所検索とOpenStreetMapの寺社・集落を照合して位置を決めました。A・Bの地点だけを標高や川との距離の分析に使い、C・Dは「場所が未確認」として範囲で表示しています。詳しくは <a href="https://github.com/furuhashilab/Hackathon_Dec_MiaKozaki/blob/main/data/README.md" target="_blank" rel="noopener">data/README.md</a>。</p>
+      <p class="note">環境省の表には緯度経度がありません。埼玉県の現地調査でGPS測定された湧き水はその位置を使い、それ以外は国土地理院の住所検索とOpenStreetMapの寺社・集落を照合して位置を決めました。A・Bの地点だけを標高や川との距離の分析に使い、C・Dは「場所が未確認」として範囲で表示しています。詳しくは <a href="https://github.com/furuhashilab/Hackathon_Dec_MiaKozaki/blob/main/data/README.md" target="_blank" rel="noopener">data/README.md</a>。</p>
       <h3>出典</h3>
       <ul class="sources">
         <li>湧水の名称・所在地・説明・アクセス区分：<a href="https://www.env.go.jp/water/yusui/result/sub2/saitama.html" target="_blank" rel="noopener">環境省 湧水保全ポータルサイト</a>（公共データ利用規約1.0）を加工して作成</li>

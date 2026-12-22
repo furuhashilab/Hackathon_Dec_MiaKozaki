@@ -53,7 +53,7 @@
   const inBuffer = (p) => String(p.in_buffer).startsWith("内");
   const cat = (p) => CAT[p.visit_category] || CAT["不明"];
   const firstSentence = (t) => (String(t).match(/^.*?。/) || [t])[0];
-  const km = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`);
+  const km = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : m < 100 ? `${Math.max(5, Math.round(m / 5) * 5)}m` : `${Math.round(m / 10) * 10}m`);
   const areaName = (p) => p.address.replace(/^秩父郡/, "").replace(/(地内|番地.*|\d.*)$/, "").replace(/（.*）/, "").trim();
 
   /* ---------- Mapterhorn DEM：z≤12 は全球、z13以上は地域アーカイブ ---------- */
@@ -311,7 +311,7 @@
     ].join("");
     return `<div class="d-sec"><h3>県の調査で測った値</h3>
       <div class="measures">${cells}</div>
-      <p class="note">${esc(when)}の現地調査。${p.survey_flow_point ? `量は「${esc(p.survey_flow_point)}」で測定。` : ""}</p>
+      <p class="note">${esc(when)}の現地調査。${p.survey_flow_l_min == null ? "湧き出る量は測れなかった。" : p.survey_flow_point ? `量は「${esc(p.survey_flow_point)}」で測定。` : ""}</p>
       ${p.survey_note && p.moe_row != null ? `<p class="survey-note">${esc(p.survey_note)}</p>` : ""}
       <p class="note">出典：<a href="${esc(p.survey_source_url)}" target="_blank" rel="noopener">${esc(p.survey_source)}</a>（数値は記録票から。文は本マップでまとめたもの）</p></div>`;
   }
@@ -478,7 +478,7 @@
     let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="場所がはっきりしている湧き水の、川からの距離と標高">`;
     for (let y = minY; y <= maxY; y += 50) s += `<line x1="${L}" x2="${W - R}" y1="${sy(y)}" y2="${sy(y)}" stroke="#e6eef0"/><text x="${L - 6}" y="${sy(y) + 4}" text-anchor="end">${y}</text>`;
     [10, 30, 100, 300, 1000, 3000].forEach((x) => { s += `<line x1="${sx(x)}" x2="${sx(x)}" y1="${T}" y2="${H - B}" stroke="#f0f4f5"/><text x="${sx(x)}" y="${H - B + 15}" text-anchor="middle">${x >= 1000 ? x / 1000 + "km" : x + "m"}</text>`; });
-    s += `<text x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle">いちばん近い川（OSMの river）までの距離 → 遠い</text>`;
+    s += `<text x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle">いちばん近い川までの距離（沢は含まない） → 遠い</text>`;
     s += `<text x="12" y="${(T + H - B) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(T + H - B) / 2})">標高 m</text>`;
     const dots = pts.map((p) => ({ p, x: sx(p.nearest_river_m), y: sy(p.elevation_m) }));
     const boxes = dots.map((d) => ({ x0: d.x - 8, x1: d.x + 8, y0: d.y - 8, y1: d.y + 8 }));
@@ -515,7 +515,7 @@
         ${scatterSVG(ver)}
         <p>横瀬川の流域にあるのは <b>${inside.map((p) => esc(p.name)).join("</b> と <b>")}</b>。標高${Math.min(...insideElev)}〜${Math.max(...insideElev)}mで、どれも沢や川から200m以内にあります。</p>
         <p>いちばん高いのは <b>${esc(high.name)}</b>（${Math.round(high.elevation_m)}m）で、${esc(high.nearest_river)}のほとりにあります。秩父の市街地の湧き水（龍神水・野坂寺の水・妙見七つ井戸など）は、荒川から0.3〜1.6kmほど離れたところにあります。</p>
-        <p class="note">標高は国土地理院の標高API（寺社・番地の位置の値）。川はOpenStreetMapに描かれた川・沢で、街なかの小さな水路や暗渠は入っていないことがあります。場所が未確認の ${est.length} か所（${est.map((p) => esc(p.name)).join("、")}）は、正確な位置が分からないためこの図に入れていません。</p>
+        <p class="note">標高は国土地理院の標高APIの値（県の調査で測った湧き出し口、または寺社・番地の位置）。川はOpenStreetMapに描かれた川・沢で、街なかの小さな水路や暗渠は入っていないことがあります。場所が未確認の ${est.length} か所（${est.map((p) => esc(p.name)).join("、")}）は、正確な位置が分からないためこの図に入れていません。</p>
       </div>`;
     $("#terrainStory").querySelectorAll(".pt").forEach((g) => {
       const go = () => selectFeature(g.dataset.id, { manual: true });
